@@ -37,21 +37,29 @@ interface ProfileResponse {
   }
 }
 
-interface AuthContextType {
-  user: User | null
-  loading: boolean
-  login: (identifier: string, password: string) => Promise<void>
-  register: (input: RegisterInput) => Promise<void>
-  logout: () => void
-  updateUser: (user: User) => void
-}
-
 export interface RegisterInput {
   firstName: string
   lastName: string
   email?: string
   phone: string
   password: string
+}
+
+export interface MerchantRegisterInput extends RegisterInput {
+  businessName: string
+  businessPhone?: string
+  businessEmail?: string
+  businessAddress: string
+}
+
+interface AuthContextType {
+  user: User | null
+  loading: boolean
+  login: (identifier: string, password: string) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
+  registerMerchant: (input: MerchantRegisterInput) => Promise<void>
+  logout: () => void
+  updateUser: (user: User) => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -103,18 +111,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.data.user)
   }
 
+  async function registerMerchant(input: MerchantRegisterInput) {
+    const response = await apiRequest<AuthResponse>(
+      '/auth/register/merchant',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    )
+
+    localStorage.setItem('bayandrop_token', response.data.token)
+    setUser(response.data.user)
+  }
+
   function logout() {
     localStorage.removeItem('bayandrop_token')
     setUser(null)
   }
 
   function updateUser(updatedUser: User) {
-  setUser(updatedUser)
-}
+    setUser(updatedUser)
+  }
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, updateUser }}
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        registerMerchant,
+        logout,
+        updateUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

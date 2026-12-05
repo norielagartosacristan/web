@@ -15,6 +15,8 @@ import MyAddressesPage from './pages/account/MyAddressesPage'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from './context/auth/AuthContext'
 import DeliveryCoveragePage from './pages/admin/delivery-coverage/DeliveryCoveragePage'
+import MerchantRoute from './components/merchant/MerchantRoute'
+import MerchantDashboardPage from './pages/merchant/MerchantDashboardPage'
 
 function HomePage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -73,6 +75,14 @@ function App() {
           <AdminRoute>
             <DeliveryCoveragePage />
           </AdminRoute>
+        }
+      />
+      <Route
+        path="/merchant/dashboard"
+        element={
+          <MerchantRoute>
+            <MerchantDashboardPage />
+          </MerchantRoute>
         }
       />
     </Routes>
