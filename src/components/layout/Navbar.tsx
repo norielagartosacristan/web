@@ -16,6 +16,19 @@ function Navbar({ onCheckout }: NavbarProps) {
 
   const { itemCount } = useCart()
   const { user, logout } = useAuth()
+  const accountPath =
+  user?.role === 'MERCHANT'
+    ? '/merchant/dashboard'
+    : user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
+      ? '/admin/delivery-coverage'
+      : '/account'
+
+const accountLabel =
+  user?.role === 'MERCHANT'
+    ? 'Merchant Dashboard'
+    : user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
+      ? 'Admin Dashboard'
+      : 'My Account'
 
   function handleLogout() {
     logout()
@@ -76,7 +89,7 @@ function Navbar({ onCheckout }: NavbarProps) {
             {user ? (
               <>
                 <Link
-                  to="/account"
+                to={accountPath}
                   className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700 hover:bg-gray-50"
                 >
                   <User size={18} />
@@ -141,12 +154,12 @@ function Navbar({ onCheckout }: NavbarProps) {
               {user ? (
                 <>
                   <Link
-                    to="/account"
+                    to={accountPath}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2 font-semibold text-gray-700"
                   >
                     <User size={18} />
-                    My Account ({user.firstName})
+                    {accountLabel} ({user.firstName})
                   </Link>
 
                   <button

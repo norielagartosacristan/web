@@ -1,13 +1,19 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from 'react'
 
+const API_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+
 export interface CartItem {
-  id: number
+  id: string
+  productId: string
   name: string
   storeName: string
   price: number
@@ -15,80 +21,184 @@ export interface CartItem {
   quantity: number
 }
 
+type AddCartProduct = {
+  id: string
+  name: string
+  storeName: string
+  price: number
+  image: string
+}
+
 interface CartContextType {
   items: CartItem[]
   itemCount: number
   subtotal: number
-  addToCart: (product: Omit<CartItem, 'quantity'>) => void
-  increaseQuantity: (id: number) => void
-  decreaseQuantity: (id: number) => void
-  removeFromCart: (id: number) => void
-  clearCart: () => void
+  addToCart: (product: AddCartProduct) => Promise<void>
+  increaseQuantity: (id: string) => Promise<void>
+  decreaseQuantity: (id: string) => Promise<void>
+  removeFromCart: (id: string) => Promise<void>
+  clearCart: () => Promise<void>
+  refreshCart: () => Promise<void>
+}
+
+interface ApiCartItem {
+  id: string
+  productId: string
+  quantity: number
+  product: {
+    id: string
+    name: string
+    price: number | string
+    image?: string | null
+    imageUrl?: string | null
+    store?: {
+      name?: string
+    }
+  }
+}
+
+interface ApiCart {
+  items?: ApiCartItem[]
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
+function getToken() {
+  return localStorage.getItem('bayandrop_token')
+}
+
+async function cartRequest(
+  endpoint: string,
+  method = 'GET',
+  body?: unknown,
+) {
+  const token = getToken()
+
+  if (!token) {
+    throw new Error('Please log in to use your cart.')
+  }
+
+  const response = await fetch(`${API_URL}/cart${endpoint}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  })
+
+  const result = await response.json()
+
+  if (!response.ok || result.success === false) {
+    throw new Error(result.message || 'Unable to update your cart.')
+  }
+
+  return result
+}
+
+function mapCartItems(cart: ApiCart): CartItem[] {
+  return (cart.items || []).map((item) => {
+    const product = item.product
+
+    return {
+      id: item.id,
+      productId: item.productId,
+      name: product.name,
+      storeName: product.store?.name || 'Unknown Store',
+      price: Number(product.price),
+      image: product.imageUrl || product.image || '',
+      quantity: item.quantity,
+    }
+  })
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([])
 
-  const addToCart = (product: Omit<CartItem, 'quantity'>) => {
-    setItems((currentItems) => {
-      const existingItem = currentItems.find(
-        (item) => item.id === product.id
-      )
+  const refreshCart = useCallback(async () => {
+    if (!getToken()) {
+      setItems([])
+      return
+    }
 
-      if (existingItem) {
-        return currentItems.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        )
-      }
+    try {
+      const result = await cartRequest('/')
+      setItems(mapCartItems(result.data))
+    } catch (error) {
+      console.error('Failed to load cart:', error)
+    }
+  }, [])
 
-      return [...currentItems, { ...product, quantity: 1 }]
+  useEffect(() => {
+    void refreshCart()
+
+    const handleFocus = () => {
+      void refreshCart()
+    }
+
+    window.addEventListener('focus', handleFocus)
+
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [refreshCart])
+
+  const addToCart = async (product: AddCartProduct) => {
+    const result = await cartRequest('/items', 'POST', {
+      productId: product.id,
+      quantity: 1,
     })
+
+    setItems(mapCartItems(result.data))
   }
 
-  const increaseQuantity = (id: number) => {
-    setItems((currentItems) =>
-      currentItems.map((item) =>
-        item.id === id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      )
-    )
+  const increaseQuantity = async (id: string) => {
+    const item = items.find((current) => current.id === id)
+
+    if (!item) return
+
+    const result = await cartRequest(`/items/${id}`, 'PATCH', {
+      quantity: item.quantity + 1,
+    })
+
+    setItems(mapCartItems(result.data))
   }
 
-  const decreaseQuantity = (id: number) => {
-    setItems((currentItems) =>
-      currentItems
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: item.quantity - 1 }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    )
+  const decreaseQuantity = async (id: string) => {
+    const item = items.find((current) => current.id === id)
+
+    if (!item) return
+
+    if (item.quantity <= 1) {
+      await removeFromCart(id)
+      return
+    }
+
+    const result = await cartRequest(`/items/${id}`, 'PATCH', {
+      quantity: item.quantity - 1,
+    })
+
+    setItems(mapCartItems(result.data))
   }
 
-  const removeFromCart = (id: number) => {
-    setItems((currentItems) =>
-      currentItems.filter((item) => item.id !== id)
-    )
+  const removeFromCart = async (id: string) => {
+    const result = await cartRequest(`/items/${id}`, 'DELETE')
+    setItems(mapCartItems(result.data))
   }
 
-  const clearCart = () => {
+  const clearCart = async () => {
+    await cartRequest('/', 'DELETE')
     setItems([])
   }
 
   const itemCount = items.reduce(
     (total, item) => total + item.quantity,
-    0
+    0,
   )
 
   const subtotal = items.reduce(
     (total, item) => total + item.price * item.quantity,
-    0
+    0,
   )
 
   return (
@@ -102,6 +212,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         decreaseQuantity,
         removeFromCart,
         clearCart,
+        refreshCart,
       }}
     >
       {children}

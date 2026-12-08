@@ -155,9 +155,8 @@ export default function DeliveryCoveragePage() {
       (barangay) => barangay.isDeliveryAvailable,
     ).length || 0
 
-  return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+return (
+  <div className="space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold text-orange-600">
@@ -390,6 +389,5 @@ export default function DeliveryCoveragePage() {
           </>
         )}
       </div>
-    </div>
   )
 }

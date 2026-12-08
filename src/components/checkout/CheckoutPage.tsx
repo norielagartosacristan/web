@@ -12,6 +12,7 @@ import {
   Clock,
   AlertCircle,
   Plus,
+  PackageCheck,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../../context/CartContext'
@@ -54,8 +55,53 @@ interface DeliveryQuote {
   estimatedDeliveryMinutes: number
 }
 
+interface OrderItem {
+  id: string
+  productName: string
+  quantity: number
+  unitPrice: number | string
+  lineTotal: number | string
+}
+
+interface StoreOrder {
+  id: string
+  subtotal: number | string
+  deliveryFee: number | string
+  total: number | string
+  store?: {
+    name: string
+  }
+  items: OrderItem[]
+  delivery?: {
+    status: string
+  } | null
+  codPayment?: {
+    amount: number | string
+    status: string
+  } | null
+}
+
+interface CreatedOrder {
+  id: string
+  orderNumber: string
+  subtotal: number | string
+  deliveryFee: number | string
+  grandTotal: number | string
+  status: string
+  paymentMethod: string
+  notes?: string | null
+  storeOrders: StoreOrder[]
+}
+
+function money(value: number | string | undefined | null) {
+  return Number(value ?? 0).toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
 function CheckoutPage({ onBack }: CheckoutPageProps) {
-  const { items, subtotal } = useCart()
+  const { items, subtotal, clearCart } = useCart()
 
   const [addresses, setAddresses] = useState<Address[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState('')
@@ -63,18 +109,19 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
 
   const [loadingAddresses, setLoadingAddresses] = useState(true)
   const [loadingQuote, setLoadingQuote] = useState(false)
+  const [placingOrder, setPlacingOrder] = useState(false)
 
   const [error, setError] = useState('')
   const [quoteError, setQuoteError] = useState('')
   const [authRequired, setAuthRequired] = useState(false)
 
   const [notes, setNotes] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null)
 
   const selectedAddress =
     addresses.find((address) => address.id === selectedAddressId) || null
 
-  const deliveryFee = quote?.deliveryFee ?? 0
+  const deliveryFee = Number(quote?.deliveryFee ?? 0)
   const total = subtotal + deliveryFee
 
   // Load customer's saved addresses.
@@ -114,7 +161,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
         if (cancelled) return
 
         const customerAddresses: Address[] =
-          result.data.addresses || []
+          result.data?.addresses || []
 
         setAddresses(customerAddresses)
 
@@ -185,7 +232,12 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
         }
 
         if (!cancelled) {
-          setQuote(result.data.quote)
+          const deliveryQuote = result.data.quote
+
+          setQuote({
+            ...deliveryQuote,
+            deliveryFee: Number(deliveryQuote.deliveryFee),
+          })
         }
       } catch (err) {
         if (!cancelled) {
@@ -210,8 +262,11 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
     }
   }, [selectedAddressId])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Place the actual order through the backend.
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (placingOrder) return
 
     if (!selectedAddress) {
       setError('Please select a delivery address.')
@@ -223,11 +278,65 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
       return
     }
 
-    setError('')
-    setSubmitted(true)
+    const token = localStorage.getItem('bayandrop_token')
+
+    if (!token) {
+      setAuthRequired(true)
+      return
+    }
+
+    try {
+      setPlacingOrder(true)
+      setError('')
+
+      const response = await fetch(`${API_URL}/cart/checkout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          addressId: selectedAddressId,
+          notes: notes.trim() || undefined,
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          setAuthRequired(true)
+          return
+        }
+
+        throw new Error(result.message || 'Unable to place your order')
+      }
+
+      const orderData: CreatedOrder =
+        result.data?.order ?? result.data
+
+      if (!orderData?.orderNumber) {
+        throw new Error(
+          'The server response did not contain a valid order confirmation.',
+        )
+      }
+
+      // Only clear the local cart after the server confirms success.
+      clearCart()
+      setCreatedOrder(orderData)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Something went wrong while placing your order.',
+      )
+    } finally {
+      setPlacingOrder(false)
+    }
   }
 
-  if (items.length === 0) {
+  // Empty cart.
+  if (items.length === 0 && !createdOrder) {
     return (
       <main className="min-h-screen bg-slate-50 px-5 py-20">
         <div className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center shadow-sm">
@@ -253,6 +362,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
     )
   }
 
+  // Login required.
   if (authRequired) {
     return (
       <main className="min-h-screen bg-slate-50 px-5 py-20">
@@ -287,78 +397,157 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
     )
   }
 
-  if (submitted) {
+  // Successful order confirmation.
+  if (createdOrder) {
     return (
-      <main className="min-h-screen bg-slate-50 px-5 py-20">
-        <div className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center shadow-sm">
-          <CheckCircle2 size={48} className="mx-auto text-green-600" />
+      <main className="min-h-screen bg-slate-50 px-5 py-16">
+        <div className="mx-auto max-w-2xl rounded-2xl bg-white p-6 shadow-sm md:p-10">
+          <div className="text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
+              <CheckCircle2 size={46} className="text-green-600" />
+            </div>
 
-          <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
-            Delivery Details Validated!
-          </h1>
+            <h1 className="mt-5 text-2xl font-extrabold text-slate-900 md:text-3xl">
+              Order Placed Successfully!
+            </h1>
 
-          <p className="mt-2 text-slate-500">
-            Your delivery address and delivery fee have been successfully
-            validated.
-          </p>
-
-          <div className="mt-6 rounded-xl bg-slate-50 p-5 text-left">
-            <p className="font-bold text-slate-900">
-              {selectedAddress?.recipientName}
+            <p className="mt-2 text-slate-500">
+              Thank you for shopping with BayanDrop.
             </p>
 
-            <p className="mt-1 text-sm text-slate-600">
-              {selectedAddress?.streetAddress}
-            </p>
+            <div className="mt-6 rounded-xl bg-blue-50 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                Your Order Number
+              </p>
 
-            <p className="text-sm text-slate-600">
-              {quote?.barangay}, {quote?.municipality}, {quote?.province}
-            </p>
+              <p className="mt-1 text-xl font-extrabold text-blue-800">
+                {createdOrder.orderNumber}
+              </p>
+            </div>
+          </div>
 
-            <div className="mt-4 border-t border-slate-200 pt-4">
-              <div className="flex justify-between text-sm">
+          <div className="mt-8 rounded-xl border border-slate-200 p-5">
+            <h2 className="font-extrabold text-slate-900">
+              Order Summary
+            </h2>
+
+            <div className="mt-4 space-y-3 text-sm">
+              <div className="flex justify-between text-slate-600">
                 <span>Subtotal</span>
-                <span>₱{subtotal.toFixed(2)}</span>
+                <span>₱{money(createdOrder.subtotal)}</span>
               </div>
 
-              <div className="mt-2 flex justify-between text-sm">
+              <div className="flex justify-between text-slate-600">
                 <span>Delivery Fee</span>
-                <span>₱{deliveryFee.toFixed(2)}</span>
+                <span>₱{money(createdOrder.deliveryFee)}</span>
               </div>
 
-              <div className="mt-3 flex justify-between font-extrabold">
-                <span>Estimated Total</span>
-                <span className="text-blue-700">
-                  ₱{total.toFixed(2)}
-                </span>
+              <div className="border-t border-slate-200 pt-3">
+                <div className="flex justify-between font-extrabold text-slate-900">
+                  <span>Total Amount</span>
+                  <span className="text-blue-700">
+                    ₱{money(createdOrder.grandTotal)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center gap-3 rounded-lg bg-green-50 p-4">
+              <Banknote size={24} className="shrink-0 text-green-700" />
+
+              <div>
+                <p className="font-bold text-green-800">
+                  Cash on Delivery
+                </p>
+                <p className="text-xs text-green-700">
+                  Pay when your order arrives.
+                </p>
               </div>
             </div>
           </div>
 
-          <p className="mt-4 text-sm text-amber-700">
-            Actual order placement is not yet enabled. This step only validates
-            your checkout information.
-          </p>
+          {createdOrder.storeOrders?.length > 0 && (
+            <div className="mt-6">
+              <h2 className="font-extrabold text-slate-900">
+                Store Orders
+              </h2>
+
+              <div className="mt-3 space-y-3">
+                {createdOrder.storeOrders.map((storeOrder, index) => (
+                  <div
+                    key={storeOrder.id}
+                    className="rounded-xl border border-slate-200 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-bold text-slate-900">
+                        {storeOrder.store?.name || `Store ${index + 1}`}
+                      </p>
+
+                      <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+                        {storeOrder.delivery?.status || 'PENDING'}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 space-y-2">
+                      {storeOrder.items?.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex justify-between gap-3 text-sm"
+                        >
+                          <span className="text-slate-600">
+                            {item.productName} × {item.quantity}
+                          </span>
+
+                          <span className="font-semibold text-slate-800">
+                            ₱{money(item.lineTotal)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm font-bold">
+                      <span>Store Total</span>
+                      <span>₱{money(storeOrder.total)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+            <div className="flex items-center gap-2 font-bold text-slate-800">
+              <PackageCheck size={19} />
+              What's next?
+            </div>
+
+            <p className="mt-2">
+              Your order has been received. You can check its status as it
+              moves through the fulfillment process.
+            </p>
+          </div>
 
           <button
             type="button"
             onClick={onBack}
-            className="mt-6 rounded-xl bg-blue-700 px-6 py-3 font-bold text-white hover:bg-blue-800"
+            className="mt-7 w-full rounded-xl bg-blue-700 py-3.5 font-bold text-white transition hover:bg-blue-800"
           >
-            Back to Shopping
+            Continue Shopping
           </button>
         </div>
       </main>
     )
   }
 
+  // Checkout form.
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-10 md:py-14">
       <div className="mx-auto max-w-7xl">
         <button
           type="button"
           onClick={onBack}
-          className="mb-7 flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-700"
+          disabled={placingOrder}
+          className="mb-7 flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-700 disabled:opacity-50"
         >
           <ArrowLeft size={18} />
           Continue Shopping
@@ -380,14 +569,13 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
 
         {error && (
           <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <AlertCircle size={20} />
+            <AlertCircle size={20} className="shrink-0" />
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-
             {/* Delivery Information */}
             <section className="space-y-6 lg:col-span-2">
               <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm md:p-8">
@@ -450,9 +638,9 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                               name="deliveryAddress"
                               value={address.id}
                               checked={selectedAddressId === address.id}
+                              disabled={placingOrder}
                               onChange={() => {
                                 setSelectedAddressId(address.id)
-                                setSubmitted(false)
                                 setError('')
                               }}
                               className="mt-1 h-4 w-4 accent-blue-700"
@@ -548,9 +736,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                           Delivery Not Available
                         </p>
 
-                        <p className="mt-1 text-sm">
-                          {quoteError}
-                        </p>
+                        <p className="mt-1 text-sm">{quoteError}</p>
 
                         <p className="mt-2 text-xs">
                           Please select another saved address or contact the
@@ -577,7 +763,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                           </p>
 
                           <p className="mt-1 text-xl font-extrabold text-slate-900">
-                            ₱{quote.deliveryFee.toFixed(2)}
+                            ₱{money(quote.deliveryFee)}
                           </p>
                         </div>
 
@@ -615,7 +801,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                   </div>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-4 rounded-xl border-2 border-green-500 bg-green-50 p-4">
+                <label className="flex items-center gap-4 rounded-xl border-2 border-green-500 bg-green-50 p-4">
                   <input
                     type="radio"
                     name="payment"
@@ -649,10 +835,15 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                   rows={3}
                   maxLength={500}
                   value={notes}
+                  disabled={placingOrder}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Special instructions for the rider..."
-                  className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                 />
+
+                <p className="mt-1 text-right text-xs text-slate-400">
+                  {notes.length}/500
+                </p>
               </div>
             </section>
 
@@ -686,7 +877,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                       </p>
 
                       <p className="mt-1 text-sm font-bold text-slate-900">
-                        ₱{(item.price * item.quantity).toFixed(2)}
+                        ₱{money(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -699,7 +890,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
                   <span className="font-semibold text-slate-900">
-                    ₱{subtotal.toFixed(2)}
+                    ₱{money(subtotal)}
                   </span>
                 </div>
 
@@ -710,7 +901,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                     {loadingQuote
                       ? 'Calculating...'
                       : quote
-                        ? `₱${deliveryFee.toFixed(2)}`
+                        ? `₱${money(deliveryFee)}`
                         : 'Not available'}
                   </span>
                 </div>
@@ -724,9 +915,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
                 </span>
 
                 <span className="text-xl font-extrabold text-blue-700">
-                  {quote
-                    ? `₱${total.toFixed(2)}`
-                    : '—'}
+                  {quote ? `₱${money(total)}` : '—'}
                 </span>
               </div>
 
@@ -739,26 +928,35 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
               <button
                 type="submit"
                 disabled={
+                  placingOrder ||
                   loadingAddresses ||
                   loadingQuote ||
                   !selectedAddress ||
                   !quote ||
+                  !quote.deliveryAvailable ||
                   !!quoteError
                 }
-                className="mt-6 w-full rounded-xl bg-blue-700 py-3.5 font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 py-3.5 font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
-                {loadingQuote
-                  ? 'Checking Delivery...'
-                  : quoteError
-                    ? 'Delivery Unavailable'
-                    : !quote
-                      ? 'Select Delivery Address'
-                      : 'Continue'}
+                {placingOrder ? (
+                  <>
+                    <Loader2 size={19} className="animate-spin" />
+                    Placing Your Order...
+                  </>
+                ) : loadingQuote ? (
+                  'Checking Delivery...'
+                ) : quoteError ? (
+                  'Delivery Unavailable'
+                ) : !quote ? (
+                  'Select Delivery Address'
+                ) : (
+                  'Place Order'
+                )}
               </button>
 
               <p className="mt-3 text-center text-xs text-slate-400">
-                By continuing, you confirm that your delivery details are
-                correct.
+                By placing your order, you confirm that your delivery details
+                are correct.
               </p>
             </aside>
           </div>
@@ -769,3 +967,4 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
 }
 
 export default CheckoutPage
+

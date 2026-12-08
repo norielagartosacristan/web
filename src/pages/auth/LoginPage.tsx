@@ -14,20 +14,30 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setError('')
-    setLoading(true)
+async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  e.preventDefault()
+  setError('')
+  setLoading(true)
 
-    try {
-      await login(identifier, password)
+  try {
+    const loggedInUser = await login(identifier, password)
+
+    if (loggedInUser.role === 'MERCHANT') {
+      navigate('/merchant/dashboard', { replace: true })
+    } else if (
+      loggedInUser.role === 'ADMIN' ||
+      loggedInUser.role === 'SUPER_ADMIN'
+    ) {
+      navigate('/admin/delivery-coverage', { replace: true })
+    } else {
       navigate('/', { replace: true })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
-    } finally {
-      setLoading(false)
     }
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Login failed')
+  } finally {
+    setLoading(false)
   }
+}
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-10">
@@ -35,14 +45,14 @@ export default function LoginPage() {
         <Link to="/" className="flex items-center justify-center gap-2 mb-8">
           <ShoppingBag className="h-9 w-9 text-orange-600" />
           <span className="text-2xl font-bold text-gray-900">
-            Bayan<span className="text-orange-600">Drop</span>
+            MOVO<span className="text-orange-600">GO</span>
           </span>
         </Link>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-7 sm:p-9">
           <h1 className="text-2xl font-bold text-gray-900">Welcome back!</h1>
           <p className="text-gray-500 mt-2 mb-7">
-            Login to your BayanDrop account.
+            Login to your MOVO GO account.
           </p>
 
           {error && (

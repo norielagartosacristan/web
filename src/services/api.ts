@@ -1,4 +1,3 @@
-
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -10,7 +9,12 @@ export async function apiRequest<T>(
 
   const headers = new Headers(options.headers)
 
-  headers.set('Content-Type', 'application/json')
+  if (options.body instanceof FormData) {
+    // Let the browser set the multipart Content-Type and boundary.
+    headers.delete('Content-Type')
+  } else {
+    headers.set('Content-Type', 'application/json')
+  }
 
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
@@ -28,4 +32,16 @@ export async function apiRequest<T>(
   }
 
   return data as T
+}
+
+export function getAssetUrl(path: string | null | undefined): string {
+  if (!path) return ''
+
+  if (/^https?:\/\//i.test(path)) {
+    return path
+  }
+
+  const backendOrigin = API_BASE_URL.replace(/\/api\/?$/, '')
+
+  return `${backendOrigin}${path.startsWith('/') ? path : `/${path}`}`
 }

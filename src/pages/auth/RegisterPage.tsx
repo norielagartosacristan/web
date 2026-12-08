@@ -64,7 +64,7 @@ export default function RegisterPage() {
         <Link to="/" className="flex items-center justify-center gap-2 mb-8">
           <ShoppingBag className="h-9 w-9 text-orange-600" />
           <span className="text-2xl font-bold text-gray-900">
-            Bayan<span className="text-orange-600">Drop</span>
+            MOVO<span className="text-orange-600">GO</span>
           </span>
         </Link>
 
@@ -74,7 +74,7 @@ export default function RegisterPage() {
           </h1>
 
           <p className="text-gray-500 mt-2 mb-7">
-            Join BayanDrop and discover your local marketplace.
+            Join MOVO GO and discover your local marketplace.
           </p>
 
           {error && (

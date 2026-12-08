@@ -1,284 +1,216 @@
 
 import {
-  LayoutDashboard,
-  Store,
-  Package,
-  Boxes,
-  ShoppingBag,
-  UserRound,
-  LogOut,
-  Menu,
-  X,
   TrendingUp,
   ClipboardList,
+  Package,
+  Boxes,
+  Store,
+  ShoppingBag,
+  ArrowUpRight,
 } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import type { LucideIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/auth/AuthContext'
 
-const navigation = [
-  { label: 'Dashboard', path: '/merchant/dashboard', icon: LayoutDashboard },
-  { label: 'My Stores', path: '/merchant/stores', icon: Store },
-  { label: 'Products', path: '/merchant/products', icon: Package },
-  { label: 'Inventory', path: '/merchant/inventory', icon: Boxes },
-  { label: 'Orders', path: '/merchant/orders', icon: ShoppingBag },
-  { label: 'Account', path: '/merchant/account', icon: UserRound },
-]
-
 export default function MerchantDashboardPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const location = useLocation()
-  const { user, logout } = useAuth()
-
-  const displayName = user
-    ? `${user.firstName} ${user.lastName}`
-    : 'Merchant'
+  const { user } = useAuth()
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {sidebarOpen && (
-        <button
-          aria-label="Close sidebar"
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-        />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white shadow-sm transition-transform lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex h-20 items-center justify-between border-b px-6">
+    <div className="space-y-8">
+      {/* Welcome */}
+      <section>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-2xl font-extrabold text-orange-600">
-              BayanDrop
-            </h1>
-            <p className="text-xs text-slate-500">Merchant Center</p>
-          </div>
-
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Workspace
-          </p>
-
-          {navigation.map((item) => {
-            const Icon = item.icon
-            const active = location.pathname === item.path
-
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
-                  active
-                    ? 'bg-orange-50 text-orange-600'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Icon size={19} />
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="border-t p-4">
-          <div className="mb-3 rounded-xl bg-slate-50 p-3">
-            <p className="truncate text-sm font-semibold text-slate-800">
-              {displayName}
+            <p className="text-sm font-semibold text-[#2878E5]">
+              MERCHANT OVERVIEW
             </p>
-            <p className="text-xs text-slate-500">Merchant Account</p>
-          </div>
 
-          <button
-            onClick={logout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
-          >
-            <LogOut size={19} />
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      <div className="lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b bg-white px-5 md:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-            >
-              <Menu size={22} />
-            </button>
-
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Merchant Dashboard
-              </h2>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Manage your BayanDrop business
-              </p>
-            </div>
-          </div>
-
-          <div className="text-right">
-            <p className="text-sm font-semibold text-slate-800">
-              {displayName}
-            </p>
-            <p className="text-xs text-slate-500">Merchant</p>
-          </div>
-        </header>
-
-        <main className="p-5 md:p-8">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#102A4C] sm:text-3xl">
               Welcome back, {user?.firstName || 'Merchant'}!
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+
+            <p className="mt-2 text-sm text-slate-500">
               Here's what's happening with your business today.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              title="Total Sales"
-              value="₱0.00"
-              subtitle="Sales overview"
-              icon={TrendingUp}
-            />
-            <StatCard
-              title="Total Orders"
-              value="0"
-              subtitle="Orders received"
-              icon={ClipboardList}
-            />
-            <StatCard
-              title="Products"
-              value="—"
-              subtitle="Catalog overview"
+          <Link
+            to="/merchant/stores"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2878E5] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1D65C5]"
+          >
+            <Store size={17} />
+            Manage Stores
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      </section>
+
+      {/* Statistics */}
+      <section>
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-[#102A4C]">
+            Business Overview
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Your merchant activity at a glance.
+          </p>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            title="Total Sales"
+            value="₱0.00"
+            subtitle="Sales overview"
+            icon={TrendingUp}
+            accent="blue"
+          />
+
+          <StatCard
+            title="Total Orders"
+            value="0"
+            subtitle="Orders received"
+            icon={ClipboardList}
+            accent="orange"
+          />
+
+          <StatCard
+            title="Products"
+            value="—"
+            subtitle="Catalog overview"
+            icon={Package}
+            accent="navy"
+          />
+
+          <StatCard
+            title="Inventory"
+            value="—"
+            subtitle="Stock overview"
+            icon={Boxes}
+            accent="blue"
+          />
+        </div>
+      </section>
+
+      {/* Dashboard Sections */}
+      <section className="grid gap-6 xl:grid-cols-2">
+        {/* Quick Actions */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h2 className="text-lg font-bold text-[#102A4C]">
+              Quick Actions
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage your store operations.
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <QuickAction
+              to="/merchant/products"
               icon={Package}
+              label="Manage Products"
+              description="Add and update products"
             />
-            <StatCard
-              title="Inventory"
-              value="—"
-              subtitle="Stock overview"
+
+            <QuickAction
+              to="/merchant/orders"
+              icon={ShoppingBag}
+              label="View Orders"
+              description="Review customer orders"
+            />
+
+            <QuickAction
+              to="/merchant/stores"
+              icon={Store}
+              label="My Stores"
+              description="Manage store information"
+            />
+
+            <QuickAction
+              to="/merchant/products"
               icon={Boxes}
+              label="Product Stock"
+              description="Review product quantities"
             />
           </div>
+        </div>
 
-          <div className="mt-8 grid gap-6 xl:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h3 className="font-bold text-slate-900">Quick Actions</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Manage your store operations.
-              </p>
+        {/* Getting Started */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-bold text-[#102A4C]">
+            Getting Started
+          </h2>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <QuickAction
-                  to="/merchant/products"
-                  icon={Package}
-                  label="Manage Products"
-                />
-                <QuickAction
-                  to="/merchant/inventory"
-                  icon={Boxes}
-                  label="Manage Inventory"
-                />
-                <QuickAction
-                  to="/merchant/orders"
-                  icon={ShoppingBag}
-                  label="View Orders"
-                />
-                <QuickAction
-                  to="/merchant/stores"
-                  icon={Store}
-                  label="My Stores"
-                />
-              </div>
-            </section>
+          <p className="mt-1 text-sm text-slate-500">
+            Keep your merchant business up to date.
+          </p>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h3 className="font-bold text-slate-900">Getting Started</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Keep your merchant business up to date.
-              </p>
+          <div className="mt-6 space-y-5">
+            <GettingStartedItem
+              icon={Store}
+              title="Manage your store"
+              description="Update your store information and details."
+            />
 
-              <div className="mt-5 space-y-4 text-sm">
-                <div className="flex items-start gap-3">
-                  <Store className="mt-0.5 text-orange-500" size={20} />
-                  <div>
-                    <p className="font-semibold text-slate-800">
-                      Manage your store
-                    </p>
-                    <p className="text-slate-500">
-                      Update your store information and details.
-                    </p>
-                  </div>
-                </div>
+            <GettingStartedItem
+              icon={Package}
+              title="Manage your products"
+              description="Add products, update prices and manage stock."
+            />
 
-                <div className="flex items-start gap-3">
-                  <Package className="mt-0.5 text-orange-500" size={20} />
-                  <div>
-                    <p className="font-semibold text-slate-800">
-                      Manage your products
-                    </p>
-                    <p className="text-slate-500">
-                      Add products, update prices and manage stock.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <ShoppingBag className="mt-0.5 text-orange-500" size={20} />
-                  <div>
-                    <p className="font-semibold text-slate-800">
-                      Handle customer orders
-                    </p>
-                    <p className="text-slate-500">
-                      Review and process incoming orders.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <GettingStartedItem
+              icon={ShoppingBag}
+              title="Handle customer orders"
+              description="Review and process incoming orders."
+            />
           </div>
-        </main>
+        </div>
+      </section>
+
+      {/* Footer note */}
+      <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4">
+        <p className="text-sm text-[#102A4C]">
+          <span className="font-semibold">MOVO GO Merchant Center</span>
+          {' '}— Your tools for managing your local business.
+        </p>
       </div>
     </div>
   )
 }
-
-import type { LucideIcon } from 'lucide-react'
 
 function StatCard({
   title,
   value,
   subtitle,
   icon: Icon,
+  accent,
 }: {
   title: string
   value: string
   subtitle: string
   icon: LucideIcon
+  accent: 'blue' | 'orange' | 'navy'
 }) {
+  const accentStyles = {
+    blue: 'bg-blue-50 text-[#2878E5]',
+    orange: 'bg-orange-50 text-[#FF9F43]',
+    navy: 'bg-slate-100 text-[#102A4C]',
+  }
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{title}</p>
-        <div className="rounded-xl bg-orange-50 p-3 text-orange-600">
+
+        <div className={`rounded-xl p-3 ${accentStyles[accent]}`}>
           <Icon size={21} />
         </div>
       </div>
-      <p className="mt-4 text-2xl font-bold text-slate-900">{value}</p>
+
+      <p className="mt-5 text-2xl font-bold tracking-tight text-[#102A4C]">
+        {value}
+      </p>
+
       <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
     </div>
   )
@@ -288,18 +220,64 @@ function QuickAction({
   to,
   icon: Icon,
   label,
+  description,
 }: {
   to: string
   icon: LucideIcon
   label: string
+  description: string
 }) {
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600"
+      className="group flex items-center gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-[#2878E5] hover:bg-blue-50/50"
     >
-      <Icon size={19} />
-      {label}
+      <div className="rounded-xl bg-slate-100 p-3 text-[#102A4C] transition group-hover:bg-blue-100 group-hover:text-[#2878E5]">
+        <Icon size={20} />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-[#102A4C]">
+          {label}
+        </p>
+
+        <p className="mt-1 text-xs text-slate-500">
+          {description}
+        </p>
+      </div>
+
+      <ArrowUpRight
+        size={17}
+        className="text-slate-400 transition group-hover:text-[#2878E5]"
+      />
     </Link>
+  )
+}
+
+function GettingStartedItem({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+}) {
+  return (
+    <div className="flex items-start gap-4">
+      <div className="rounded-xl bg-blue-50 p-3 text-[#2878E5]">
+        <Icon size={20} />
+      </div>
+
+      <div>
+        <p className="text-sm font-semibold text-[#102A4C]">
+          {title}
+        </p>
+
+        <p className="mt-1 text-sm leading-relaxed text-slate-500">
+          {description}
+        </p>
+      </div>
+    </div>
   )
 }

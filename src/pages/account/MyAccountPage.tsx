@@ -1,7 +1,15 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { UserRound, Mail, Phone, CalendarDays, Save, Loader2 } from 'lucide-react'
+import {
+  UserRound,
+  Mail,
+  Phone,
+  CalendarDays,
+  Save,
+  Loader2,
+  Store,
+} from 'lucide-react'
 import { useAuth } from '../../context/auth/AuthContext'
 
 export default function MyAccountPage() {
@@ -100,7 +108,7 @@ export default function MyAccountPage() {
           </h1>
 
           <p className="mt-2 text-gray-500">
-            Manage your BayanDrop customer profile.
+            Manage your MOVO GO account and marketplace activities.
           </p>
         </div>
 
@@ -133,9 +141,12 @@ export default function MyAccountPage() {
                 My Profile
               </div>
 
-              <div className="px-4 py-2 text-gray-400">
-                My Orders — Coming Soon
-              </div>
+              <Link
+                to="/account/orders"
+                className="block rounded-lg px-4 py-3 text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
+              >
+                My Orders
+              </Link>
 
               <Link
                 to="/account/addresses"
@@ -143,6 +154,26 @@ export default function MyAccountPage() {
                 >
                 My Addresses
                 </Link>
+                {user.role === 'CUSTOMER' && (
+                  <Link
+                    to={
+                      user.merchant?.isVerified
+                        ? '/merchant/dashboard'
+                        : '/merchant/apply'
+                    }
+                    className="flex items-center gap-3 rounded-lg px-4 py-3 font-semibold text-[#102A4C] transition hover:bg-[#F5F8FC]"
+                  >
+                    <Store size={18} />
+
+                    {user.merchant?.isVerified
+                      ? 'Merchant Dashboard'
+                      : user.merchant?.applicationStatus === 'PENDING'
+                        ? 'Application Pending'
+                        : user.merchant?.applicationStatus === 'REJECTED'
+                          ? 'Resubmit Application'
+                          : 'Become a Merchant'}
+                  </Link>
+                )}
             </nav>
           </aside>
 

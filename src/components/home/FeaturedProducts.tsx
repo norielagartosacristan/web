@@ -1,78 +1,80 @@
 
-import { ArrowRight, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, SlidersHorizontal, Loader2 } from 'lucide-react'
 import ProductCard, { type Product } from '../ui/ProductCard'
+import { apiRequest, getAssetUrl } from '../../services/api'
 
-const products: Product[] = [
-  {
-    id: 1,
-    name: 'Classic Chicken Meal',
-    storeName: 'Bayan Food Hub',
-    category: 'Food & Meals',
-    price: 129,
-    image: 'https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=900',
-    tag: 'Popular',
-  },
-  {
-    id: 2,
-    name: 'Fresh Vegetables Bundle',
-    storeName: 'Fresh Market',
-    category: 'Fresh Market',
-    price: 99,
-    image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=900',
-    tag: 'Fresh',
-  },
-  {
-    id: 3,
-    name: 'Grocery Essentials Pack',
-    storeName: 'Ragay Grocery Mart',
-    category: 'Groceries',
-    price: 249,
-    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=900',
-  },
-  {
-    id: 4,
-    name: 'Fresh Drinking Water',
-    storeName: 'Ragay Water Station',
-    category: 'Water Refilling',
-    price: 35,
-    image: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=900',
-    tag: 'Everyday Essential',
-  },
-  {
-    id: 5,
-    name: 'Burger with Fries',
-    storeName: 'Bayan Food Hub',
-    category: 'Food & Meals',
-    price: 149,
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=900',
-  },
-  {
-    id: 6,
-    name: 'Fresh Fruits Selection',
-    storeName: 'Fresh Market',
-    category: 'Fresh Market',
-    price: 120,
-    image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=900',
-  },
-  {
-    id: 7,
-    name: 'Bread and Pastries',
-    storeName: 'Bayan Food Hub',
-    category: 'Bakery',
-    price: 85,
-    image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900',
-  },
-  {
-    id: 8,
-    name: 'Daily Grocery Pack',
-    storeName: 'Ragay Grocery Mart',
-    category: 'Groceries',
-    price: 199,
-    image: 'https://images.unsplash.com/photo-1604719312566-8912e9c8a213?w=900',
-  },
-]
+interface ApiProduct {
+  id: string
+  storeId: string
+  name: string
+  price: number
+  stock: number
+  image: string | null
+  description: string | null
+  category: string
+  categoryId: string | null
+  storeName: string
+}
+
+interface ProductsResponse {
+  success: boolean
+  data: {
+    products: ApiProduct[]
+  }
+}
 
 function FeaturedProducts() {
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadProducts() {
+      try {
+        setLoading(true)
+        setError('')
+
+        const response = await apiRequest<ProductsResponse>('/products')
+
+        if (cancelled) return
+
+        const mappedProducts: Product[] = response.data.products.map(
+          (product) => ({
+            id: product.id,
+            name: product.name,
+            storeName: product.storeName,
+            category: product.category,
+            price: Number(product.price),
+            image: getAssetUrl(product.image),
+          }),
+        )
+
+        setProducts(mappedProducts)
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load products.',
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadProducts()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   return (
     <section id="products" className="bg-white py-20">
       <div className="mx-auto max-w-7xl px-5">
@@ -93,6 +95,11 @@ function FeaturedProducts() {
 
           <button
             type="button"
+            onClick={() =>
+              document.getElementById('products')?.scrollIntoView({
+                behavior: 'smooth',
+              })
+            }
             className="hidden items-center gap-2 font-semibold text-blue-700 hover:text-blue-900 sm:flex"
           >
             View All Products
@@ -102,23 +109,49 @@ function FeaturedProducts() {
 
         <div className="mb-6 flex items-center justify-between">
           <p className="text-sm text-slate-500">
-            Showing {products.length} sample products
+            {loading
+              ? 'Loading products...'
+              : `Showing ${products.length} products`}
           </p>
 
           <button
             type="button"
-            className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            disabled
+            className="flex cursor-not-allowed items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-400"
+            title="Product filters will be available soon"
           >
             <SlidersHorizontal size={16} />
             Filter
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="flex min-h-64 items-center justify-center">
+            <Loader2 className="animate-spin text-blue-700" size={32} />
+          </div>
+        ) : error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-6 py-12 text-center">
+            <p className="font-semibold text-red-700">{error}</p>
+            <p className="mt-2 text-sm text-red-600">
+              Please refresh the page to try again.
+            </p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 px-6 py-16 text-center">
+            <h3 className="text-lg font-bold text-slate-900">
+              No products available yet
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Check back soon for products from local stores in Ragay.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {products.slice(0, 8).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

@@ -1,4 +1,3 @@
-
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/auth/AuthContext'
@@ -24,8 +23,12 @@ export default function MerchantRoute({
     return <Navigate to="/login" replace />
   }
 
-  if (user.role !== 'MERCHANT') {
-    return <Navigate to="/" replace />
+  const hasMerchantAccess =
+    user.role === 'MERCHANT' ||
+    (user.role === 'CUSTOMER' && user.merchant?.isVerified === true)
+
+  if (!hasMerchantAccess) {
+    return <Navigate to="/account" replace />
   }
 
   return <>{children}</>

@@ -2,7 +2,7 @@
 import { ShoppingCart, Store as StoreIcon } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
 export interface Product {
-  id: number
+  id: string
   name: string
   storeName: string
   category: string

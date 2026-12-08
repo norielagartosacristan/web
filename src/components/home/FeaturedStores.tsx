@@ -1,53 +1,79 @@
 
-import { ArrowRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import StoreCard, { type Store } from '../ui/StoreCard'
+import { apiRequest, getAssetUrl } from '../../services/api'
 
-const stores: Store[] = [
-  {
-    id: 1,
-    name: 'Bayan Food Hub',
-    category: 'Filipino Food',
-    rating: 4.8,
-    deliveryTime: '20–35 min',
-    minimumOrder: '₱99',
-    image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=900',
-    logo: 'https://images.unsplash.com/photo-1546549032-9571cd6b27df?w=200',
-    tag: 'Popular',
-  },
-  {
-    id: 2,
-    name: 'Ragay Grocery Mart',
-    category: 'Groceries & Essentials',
-    rating: 4.7,
-    deliveryTime: '25–40 min',
-    minimumOrder: '₱150',
-    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=900',
-    logo: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=200',
-    tag: 'Everyday Needs',
-  },
-  {
-    id: 3,
-    name: 'Fresh Market',
-    category: 'Fresh Fruits & Vegetables',
-    rating: 4.9,
-    deliveryTime: '20–30 min',
-    minimumOrder: '₱100',
-    image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=900',
-    logo: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200',
-  },
-  {
-    id: 4,
-    name: 'Ragay Water Station',
-    category: 'Water Refilling',
-    rating: 4.6,
-    deliveryTime: '15–30 min',
-    minimumOrder: '₱40',
-    image: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=900',
-    logo: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=200',
-  },
-]
+interface ApiStore {
+  id: string
+  name: string
+  slug: string
+  description: string | null
+  logo: string | null
+  coverImage: string | null
+  address: string | null
+}
+
+interface StoresResponse {
+  success: boolean
+  data: {
+    stores: ApiStore[]
+  }
+}
 
 function FeaturedStores() {
+  const [stores, setStores] = useState<Store[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadStores() {
+      try {
+        setLoading(true)
+        setError('')
+
+        const response = await apiRequest<StoresResponse>('/stores')
+
+        if (cancelled) return
+
+        const mappedStores: Store[] = response.data.stores.map((store) => ({
+          id: store.id,
+          name: store.name,
+          slug: store.slug,
+          description: store.description,
+          logo: store.logo ? getAssetUrl(store.logo) : null,
+          coverImage: store.coverImage
+            ? getAssetUrl(store.coverImage)
+            : null,
+          address: store.address,
+        }))
+
+        setStores(mappedStores)
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load stores.',
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadStores()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   return (
     <section id="stores" className="bg-slate-50 py-20">
       <div className="mx-auto max-w-7xl px-5">
@@ -66,20 +92,42 @@ function FeaturedStores() {
             </p>
           </div>
 
-          <button
-            type="button"
+          <Link
+            to="/stores"
             className="hidden items-center gap-2 font-semibold text-blue-700 hover:text-blue-900 sm:flex"
           >
             View All Stores
             <ArrowRight size={18} />
-          </button>
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {stores.map((store) => (
-            <StoreCard key={store.id} store={store} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="flex min-h-64 items-center justify-center">
+            <Loader2 className="animate-spin text-blue-700" size={32} />
+          </div>
+        ) : error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-6 py-12 text-center">
+            <p className="font-semibold text-red-700">{error}</p>
+            <p className="mt-2 text-sm text-red-600">
+              Please refresh the page to try again.
+            </p>
+          </div>
+        ) : stores.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 px-6 py-16 text-center">
+            <h3 className="text-lg font-bold text-slate-900">
+              No stores available yet
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Check back soon for local stores in Ragay.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {stores.slice(0, 4).map((store) => (
+              <StoreCard key={store.id} store={store} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

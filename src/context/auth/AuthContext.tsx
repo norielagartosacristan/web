@@ -9,6 +9,14 @@ import {
 
 import { apiRequest } from '../../services/api'
 
+export interface MerchantInfo {
+  id: string
+  businessName: string
+  applicationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  isVerified: boolean
+  rejectionReason: string | null
+}
+
 export interface User {
   id: string
   firstName: string
@@ -18,6 +26,7 @@ export interface User {
   role: string
   status: string
   createdAt: string
+  merchant: MerchantInfo | null
 }
 
 interface AuthResponse {
@@ -55,7 +64,7 @@ export interface MerchantRegisterInput extends RegisterInput {
 interface AuthContextType {
   user: User | null
   loading: boolean
-  login: (identifier: string, password: string) => Promise<void>
+  login: (identifier: string, password: string) => Promise<User>
   register: (input: RegisterInput) => Promise<void>
   registerMerchant: (input: MerchantRegisterInput) => Promise<void>
   logout: () => void
@@ -91,15 +100,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadUser()
   }, [])
 
-  async function login(identifier: string, password: string) {
-    const response = await apiRequest<AuthResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ identifier, password }),
-    })
+async function login(identifier: string, password: string): Promise<User> {
+  const response = await apiRequest<AuthResponse>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ identifier, password }),
+  })
 
-    localStorage.setItem('bayandrop_token', response.data.token)
-    setUser(response.data.user)
-  }
+  localStorage.setItem('bayandrop_token', response.data.token)
+  setUser(response.data.user)
+
+  return response.data.user
+}
 
   async function register(input: RegisterInput) {
     const response = await apiRequest<AuthResponse>('/auth/register', {

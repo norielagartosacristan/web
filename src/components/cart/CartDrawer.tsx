@@ -1,6 +1,7 @@
 
 import { X, Minus, Plus, Trash2, ShoppingBag } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
+import { getAssetUrl } from '../../services/api'
 
 interface CartDrawerProps {
   isOpen: boolean
@@ -77,10 +78,13 @@ function CartDrawer({ isOpen, onClose, onCheckout }: CartDrawerProps) {
               {items.map((item) => (
                 <div key={item.id} className="flex gap-4">
                   <img
-                    src={item.image}
-                    alt={item.name}
-                    className="h-24 w-24 rounded-xl object-cover"
-                  />
+                      src={getAssetUrl(item.image)}
+                      alt={item.name}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
+                      className="h-24 w-24 rounded-xl object-cover"
+                    />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
