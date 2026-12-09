@@ -30,6 +30,8 @@ interface MerchantStore {
   description: string | null
   phone: string | null
   address: string
+  latitude: number | null
+  longitude: number | null
   status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
   createdAt: string
 }
@@ -79,17 +81,26 @@ export default function MerchantStoresPage() {
   const [search, setSearch] = useState('')
 
   const [form, setForm] = useState(initialForm)
+  const [createLocation, setCreateLocation] = useState({
+    latitude: null as number | null,
+    longitude: null as number | null,
+  })
+
+  const [gettingCreateLocation, setGettingCreateLocation] = useState(false)
   const [newStoreLogo, setNewStoreLogo] = useState<File | null>(null)
   const [newStoreCover, setNewStoreCover] = useState<File | null>(null)
+  const [gettingLocation, setGettingLocation] = useState(false)
 
   const [editingStore, setEditingStore] =
     useState<MerchantStore | null>(null)
 
   const [editForm, setEditForm] = useState({
-    description: '',
-    phone: '',
-    address: '',
-  })
+  description: '',
+  phone: '',
+  address: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
+})
 
   const [savingEdit, setSavingEdit] = useState(false)
 
@@ -168,6 +179,8 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
           description: form.description.trim(),
           phone: form.phone.trim(),
           address: form.address.trim(),
+          latitude: createLocation.latitude,
+          longitude: createLocation.longitude,
         }),
       },
     )
@@ -215,6 +228,10 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
     setForm(initialForm)
     setNewStoreLogo(null)
     setNewStoreCover(null)
+    setCreateLocation({
+      latitude: null,
+      longitude: null,
+    })
     setModalOpen(false)
 
     if (failedUploads > 0) {
@@ -240,12 +257,13 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
 
   function openEditStore(store: MerchantStore) {
     setEditingStore(store)
-
-    setEditForm({
-      description: store.description || '',
-      phone: store.phone || '',
-      address: store.address || '',
-    })
+  setEditForm({
+    description: store.description || '',
+    phone: store.phone || '',
+    address: store.address || '',
+    latitude: store.latitude ?? null,
+    longitude: store.longitude ?? null,
+  })
 
     setError('')
     setSuccess('')
@@ -269,6 +287,8 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
             description: editForm.description.trim(),
             phone: editForm.phone.trim(),
             address: editForm.address.trim(),
+            latitude: editForm.latitude,
+            longitude: editForm.longitude,
           }),
         },
       )
@@ -285,6 +305,41 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
       setSavingEdit(false)
     }
   }
+
+  function handleGetCreateLocation() {
+  if (!navigator.geolocation) {
+    setError('Geolocation is not supported by this browser.')
+    return
+  }
+
+  setGettingCreateLocation(true)
+  setError('')
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      setCreateLocation({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      })
+
+      setGettingCreateLocation(false)
+    },
+    (error) => {
+      setGettingCreateLocation(false)
+
+      setError(
+        error.code === error.PERMISSION_DENIED
+          ? 'Location permission denied. Please allow location access.'
+          : 'Unable to get your current location. Please try again.',
+      )
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0,
+    },
+  )
+}
 
   async function handleStoreImageUpload(
     store: MerchantStore,
@@ -359,6 +414,43 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
       store.status.toLowerCase().includes(query)
     )
   })
+
+  function handleGetCurrentLocation() {
+  if (!navigator.geolocation) {
+    setError('Geolocation is not supported by this browser.')
+    return
+  }
+
+  setGettingLocation(true)
+  setError('')
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      setEditForm((current) => ({
+        ...current,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      }))
+
+      setGettingLocation(false)
+      setSuccess('Store GPS location captured successfully.')
+    },
+    (error) => {
+      setGettingLocation(false)
+
+      setError(
+        error.code === error.PERMISSION_DENIED
+          ? 'Location permission denied. Please allow location access.'
+          : 'Unable to get your current location. Please try again.',
+      )
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0,
+    },
+  )
+}
 
   return (
     <div className="min-h-screen bg-[#F5F8FC]">
@@ -795,6 +887,77 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
               />
             </FormField>
 
+<div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-4">
+  <div>
+    <h3 className="text-sm font-bold text-[#102A4C]">
+      Store GPS Location
+    </h3>
+    <p className="mt-1 text-xs text-gray-500">
+      Set your exact store location so riders can navigate directly to your store.
+    </p>
+  </div>
+
+  <button
+    type="button"
+    onClick={handleGetCreateLocation}
+    disabled={gettingCreateLocation}
+    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#102A4C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#183D68] disabled:opacity-60"
+  >
+    {gettingCreateLocation ? (
+      <Loader2 size={17} className="animate-spin" />
+    ) : (
+      <MapPin size={17} />
+    )}
+
+    {gettingCreateLocation
+      ? 'Getting Location...'
+      : 'Use My Current Location'}
+  </button>
+
+  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <FormField label="Latitude">
+      <input
+        type="number"
+        step="any"
+        value={createLocation.latitude ?? ''}
+        onChange={(e) =>
+          setCreateLocation((current) => ({
+            ...current,
+            latitude:
+              e.target.value === '' ? null : Number(e.target.value),
+          }))
+        }
+        placeholder="Latitude"
+        className={inputClass}
+      />
+    </FormField>
+
+    <FormField label="Longitude">
+      <input
+        type="number"
+        step="any"
+        value={createLocation.longitude ?? ''}
+        onChange={(e) =>
+          setCreateLocation((current) => ({
+            ...current,
+            longitude:
+              e.target.value === '' ? null : Number(e.target.value),
+          }))
+        }
+        placeholder="Longitude"
+        className={inputClass}
+      />
+    </FormField>
+  </div>
+
+  <p className="text-xs text-gray-500">
+    {createLocation.latitude !== null &&
+    createLocation.longitude !== null
+      ? 'GPS coordinates captured successfully.'
+      : 'No GPS coordinates set. You can capture or enter them manually.'}
+  </p>
+</div>
+
 
             {/* Store Images */}
             <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 sm:grid-cols-2">
@@ -990,6 +1153,76 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
                 className={inputClass}
               />
             </FormField>
+
+            <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#102A4C]">
+                Store GPS Location
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Set your exact store location so riders can navigate directly to your store.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGetCurrentLocation}
+              disabled={gettingLocation}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#102A4C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#183D68] disabled:opacity-60"
+            >
+              {gettingLocation ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <MapPin size={17} />
+              )}
+
+              {gettingLocation
+                ? 'Getting Location...'
+                : 'Use My Current Location'}
+            </button>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Latitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={editForm.latitude ?? ''}
+                  onChange={(e) =>
+                    setEditForm((current) => ({
+                      ...current,
+                      latitude:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                  placeholder="e.g. 13.8185"
+                  className={inputClass}
+                />
+              </FormField>
+
+              <FormField label="Longitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={editForm.longitude ?? ''}
+                  onChange={(e) =>
+                    setEditForm((current) => ({
+                      ...current,
+                      longitude:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                  placeholder="e.g. 122.7920"
+                  className={inputClass}
+                />
+              </FormField>
+            </div>
+
+            <p className="text-xs text-gray-500">
+              {editForm.latitude !== null && editForm.longitude !== null
+                ? 'GPS coordinates are set.'
+                : 'No GPS coordinates set. You can capture or enter them manually.'}
+            </p>
+          </div>
 
 
           {/* Store Logo Upload */}
