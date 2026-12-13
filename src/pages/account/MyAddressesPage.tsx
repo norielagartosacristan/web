@@ -24,13 +24,17 @@ interface Address {
   recipientPhone: string
   streetAddress: string
   landmark: string | null
+  latitude: number | null
+  longitude: number | null
   barangayId: string | null
   barangay: {
     id: string
     name: string
+    psgcCode: string | null
     municipalityId: string
     municipality: {
       id: string
+      psgcCode: string | null
       name: string
       province: string
     }
@@ -38,27 +42,39 @@ interface Address {
   isDefault: boolean
 }
 
-interface Municipality {
-  id: string
+interface Province {
+  code: string
   name: string
+  region: string
+}
+
+interface Municipality {
+  code: string
+  name: string
+  type: string
   province: string
+  region: string
 }
 
 interface Barangay {
-  id: string
+  code: string
   name: string
+  province: string
+  city_municipality: string
+  region: string
 }
-
-
 interface AddressForm {
   label: string
   type: 'HOME' | 'WORK' | 'OTHER'
   recipientName: string
   recipientPhone: string
   streetAddress: string
-  municipalityId: string
-  barangayId: string
+  provinceCode: string
+  municipalityCode: string
+  barangayCode: string
   landmark: string
+  latitude: number | null
+  longitude: number | null
   isDefault: boolean
 }
 
@@ -68,15 +84,19 @@ const emptyForm: AddressForm = {
   recipientName: '',
   recipientPhone: '',
   streetAddress: '',
-  municipalityId: '',
-barangayId: '',
+  provinceCode: '',
+  municipalityCode: '',
+  barangayCode: '',
   landmark: '',
+  latitude: null,
+  longitude: null,
   isDefault: false,
 }
 
 export default function MyAddressesPage() {
   const [addresses, setAddresses] = useState<Address[]>([])
   const [form, setForm] = useState<AddressForm>(emptyForm)
+  const [provinces, setProvinces] = useState<Province[]>([])
   const [municipalities, setMunicipalities] = useState<Municipality[]>([])
   const [barangays, setBarangays] = useState<Barangay[]>([])
   const [loadingBarangays, setLoadingBarangays] = useState(false)
@@ -86,6 +106,7 @@ export default function MyAddressesPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [locating, setLocating] = useState(false)
 
   const token = localStorage.getItem('bayandrop_token')
 
@@ -127,9 +148,28 @@ export default function MyAddressesPage() {
     }
   }
 
-  async function loadMunicipalities() {
+async function loadProvinces() {
   try {
-    const result = await request('/locations/municipalities')
+    const result = await request('/locations/provinces')
+    setProvinces(result.data.provinces)
+  } catch (err) {
+    setError(
+      err instanceof Error ? err.message : 'Unable to load provinces',
+    )
+  }
+}
+
+async function loadMunicipalities(provinceCode: string) {
+  try {
+    setMunicipalities([])
+    setBarangays([])
+
+    if (!provinceCode) return
+
+    const result = await request(
+      `/locations/provinces/${provinceCode}/municipalities`,
+    )
+
     setMunicipalities(result.data.municipalities)
   } catch (err) {
     setError(
@@ -138,13 +178,15 @@ export default function MyAddressesPage() {
   }
 }
 
-async function loadBarangays(municipalityId: string) {
+async function loadBarangays(municipalityCode: string) {
   try {
     setLoadingBarangays(true)
     setBarangays([])
 
+    if (!municipalityCode) return
+
     const result = await request(
-      `/locations/municipalities/${municipalityId}/barangays`,
+      `/locations/municipalities/${municipalityCode}/barangays`,
     )
 
     setBarangays(result.data.barangays)
@@ -159,25 +201,26 @@ async function loadBarangays(municipalityId: string) {
 
 useEffect(() => {
   void loadAddresses()
-  void loadMunicipalities()
+  void loadProvinces()
 }, [])
 
 function openAddForm() {
   setEditingId(null)
 
-  const defaultMunicipalityId = municipalities[0]?.id || ''
+  const defaultProvince =
+    provinces.find((province) => province.name === 'Camarines Sur')
 
   setForm({
     ...emptyForm,
-    municipalityId: defaultMunicipalityId,
-    barangayId: '',
+    provinceCode: defaultProvince?.code || '',
     isDefault: addresses.length === 0,
   })
 
+  setMunicipalities([])
   setBarangays([])
 
-  if (defaultMunicipalityId) {
-    void loadBarangays(defaultMunicipalityId)
+  if (defaultProvince) {
+    void loadMunicipalities(defaultProvince.code)
   }
 
   setFormOpen(true)
@@ -186,7 +229,17 @@ function openAddForm() {
 }
 
 function openEditForm(address: Address) {
-  const municipalityId = address.barangay?.municipalityId || ''
+  const provinceCode =
+    provinces.find(
+      (province) =>
+        province.name === address.barangay?.municipality.province,
+    )?.code || ''
+
+  const municipalityCode =
+    address.barangay?.municipality.psgcCode || ''
+
+  const barangayCode =
+    address.barangay?.psgcCode || ''
 
   setEditingId(address.id)
 
@@ -197,20 +250,74 @@ function openEditForm(address: Address) {
     recipientPhone: address.recipientPhone,
     streetAddress: address.streetAddress,
     landmark: address.landmark || '',
-    municipalityId,
-    barangayId: address.barangayId || '',
+    provinceCode,
+    municipalityCode,
+    barangayCode,
+    latitude: address.latitude ?? null,
+    longitude: address.longitude ?? null,
     isDefault: address.isDefault,
   })
 
+  setMunicipalities([])
   setBarangays([])
 
-  if (municipalityId) {
-    void loadBarangays(municipalityId)
+  if (provinceCode) {
+    void loadMunicipalities(provinceCode)
+  }
+
+  if (municipalityCode) {
+    void loadBarangays(municipalityCode)
   }
 
   setFormOpen(true)
   setError('')
   setMessage('')
+}
+
+function handleGetCurrentLocation() {
+  if (!navigator.geolocation) {
+    setError('Geolocation is not supported by this browser.')
+    return
+  }
+
+  setLocating(true)
+  setError('')
+  setMessage('')
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      setForm((current) => ({
+        ...current,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      }))
+
+      setLocating(false)
+      setMessage('GPS location captured successfully.')
+    },
+    (error) => {
+      setLocating(false)
+
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          setError('Location permission was denied. Please allow location access in your browser.')
+          break
+        case error.POSITION_UNAVAILABLE:
+          setError('Your current location is unavailable. Please try again.')
+          break
+        case error.TIMEOUT:
+          setError('Getting your location timed out. Please try again.')
+          break
+        default:
+          setError('Unable to get your current location.')
+      }
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 20000,
+      maximumAge: 0,
+    },
+  )
 }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -229,10 +336,9 @@ function openEditForm(address: Address) {
       await request(endpoint, {
         method,
         body: JSON.stringify({
-        ...form,
-        barangayId: form.barangayId || null,
-        label: form.label || undefined,
-        landmark: form.landmark || undefined,
+          ...form,
+          label: form.label || undefined,
+          landmark: form.landmark || undefined,
         }),
       })
 
@@ -384,70 +490,99 @@ function openEditForm(address: Address) {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-  <div>
-    <label className="mb-2 block text-sm font-medium text-gray-700">
-      Municipality
-    </label>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Province
+                  </label>
 
-    <select
-      value={form.municipalityId}
-      onChange={(e) => {
-        const municipalityId = e.target.value
+                  <select
+                    value={form.provinceCode}
+                    onChange={(e) => {
+                      const provinceCode = e.target.value
 
-        setForm((current) => ({
-          ...current,
-          municipalityId,
-          barangayId: '',
-        }))
+                      setForm((current) => ({
+                        ...current,
+                        provinceCode,
+                        municipalityCode: '',
+                        barangayCode: '',
+                      }))
 
-        if (municipalityId) {
-          void loadBarangays(municipalityId)
-        } else {
-          setBarangays([])
-        }
-      }}
-      required
-      className="w-full rounded-lg border border-gray-300 px-4 py-3"
-    >
-      <option value="">Select Municipality</option>
+                      void loadMunicipalities(provinceCode)
+                    }}
+                    required
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                  >
+                    <option value="">Select Province</option>
 
-      {municipalities.map((municipality) => (
-        <option key={municipality.id} value={municipality.id}>
-          {municipality.name}, {municipality.province}
-        </option>
-      ))}
-    </select>
-  </div>
+                    {provinces.map((province) => (
+                      <option key={province.code} value={province.code}>
+                        {province.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-  <div>
-    <label className="mb-2 block text-sm font-medium text-gray-700">
-      Barangay
-    </label>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Municipality / City
+                  </label>
 
-    <select
-      value={form.barangayId}
-      onChange={(e) =>
-        setForm((current) => ({
-          ...current,
-          barangayId: e.target.value,
-        }))
-      }
-      required
-      disabled={!form.municipalityId || loadingBarangays}
-      className="w-full rounded-lg border border-gray-300 px-4 py-3 disabled:bg-gray-100"
-    >
-      <option value="">
-        {loadingBarangays ? 'Loading barangays...' : 'Select Barangay'}
-      </option>
+                  <select
+                    value={form.municipalityCode}
+                    onChange={(e) => {
+                      const municipalityCode = e.target.value
 
-      {barangays.map((barangay) => (
-        <option key={barangay.id} value={barangay.id}>
-          {barangay.name}
-        </option>
-      ))}
-    </select>
-  </div>
-</div>
+                      setForm((current) => ({
+                        ...current,
+                        municipalityCode,
+                        barangayCode: '',
+                      }))
+
+                      void loadBarangays(municipalityCode)
+                    }}
+                    required
+                    disabled={!form.provinceCode}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 disabled:bg-gray-100"
+                  >
+                    <option value="">Select Municipality</option>
+
+                    {municipalities.map((municipality) => (
+                      <option key={municipality.code} value={municipality.code}>
+                        {municipality.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Barangay
+                  </label>
+
+                  <select
+                    value={form.barangayCode}
+                    onChange={(e) =>
+                      setForm((current) => ({
+                        ...current,
+                        barangayCode: e.target.value,
+                      }))
+                    }
+                    required
+                    disabled={!form.municipalityCode || loadingBarangays}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {loadingBarangays ? 'Loading barangays...' : 'Select Barangay'}
+                    </option>
+
+                    {barangays.map((barangay) => (
+                      <option key={barangay.code} value={barangay.code}>
+                        {barangay.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 
@@ -517,6 +652,67 @@ function openEditForm(address: Address) {
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
+
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h3 className="font-semibold text-gray-900">
+        Delivery GPS Location
+      </h3>
+      <p className="mt-1 text-sm text-gray-600">
+        Capture your location to help riders find your delivery address.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={handleGetCurrentLocation}
+      disabled={locating}
+      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+    >
+      {locating ? (
+        <Loader2 size={17} className="animate-spin" />
+      ) : (
+        <MapPin size={17} />
+      )}
+      {locating ? 'Getting Location...' : 'Use Current Location'}
+    </button>
+  </div>
+
+  {form.latitude !== null && form.longitude !== null ? (
+    <div className="mt-4 rounded-lg bg-white p-3 text-sm">
+      <p className="font-medium text-green-700">
+        GPS location captured
+      </p>
+
+      <p className="mt-1 text-gray-600">
+        Latitude: {form.latitude.toFixed(6)}
+      </p>
+
+      <p className="text-gray-600">
+        Longitude: {form.longitude.toFixed(6)}
+      </p>
+
+      <button
+        type="button"
+        onClick={() =>
+          setForm((current) => ({
+            ...current,
+            latitude: null,
+            longitude: null,
+          }))
+        }
+        className="mt-2 text-sm font-medium text-red-600 hover:underline"
+      >
+        Remove GPS Location
+      </button>
+    </div>
+  ) : (
+    <p className="mt-3 text-sm text-amber-700">
+      No GPS location captured yet.
+    </p>
+  )}
+</div>
 
               <label className="flex items-center gap-3 text-sm text-gray-700">
                 <input

@@ -27,6 +27,7 @@ export interface User {
   status: string
   createdAt: string
   merchant: MerchantInfo | null
+  mustChangePassword: boolean
 }
 
 interface AuthResponse {
@@ -43,6 +44,15 @@ interface ProfileResponse {
   message: string
   data: {
     user: User
+  }
+}
+
+interface ChangePasswordResponse {
+  success: boolean
+  message: string
+  data: {
+    passwordChanged: boolean
+    mustChangePassword: boolean
   }
 }
 
@@ -65,6 +75,11 @@ interface AuthContextType {
   user: User | null
   loading: boolean
   login: (identifier: string, password: string) => Promise<User>
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   registerMerchant: (input: MerchantRegisterInput) => Promise<void>
   logout: () => void
@@ -100,17 +115,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadUser()
   }, [])
 
-async function login(identifier: string, password: string): Promise<User> {
-  const response = await apiRequest<AuthResponse>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ identifier, password }),
-  })
+  async function login(identifier: string, password: string): Promise<User> {
+    const response = await apiRequest<AuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    })
 
-  localStorage.setItem('bayandrop_token', response.data.token)
-  setUser(response.data.user)
+    localStorage.setItem('bayandrop_token', response.data.token)
+    setUser(response.data.user)
 
-  return response.data.user
-}
+    return response.data.user
+  }
+
+  async function changePassword(
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string,
+  ): Promise<void> {
+    const response = await apiRequest<ChangePasswordResponse>(
+      '/auth/change-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+          confirmPassword,
+        }),
+      },
+    )
+
+    if (!response.success || !response.data.passwordChanged) {
+      throw new Error(response.message || 'Unable to change password')
+    }
+
+    setUser((currentUser) =>
+      currentUser
+        ? { ...currentUser, mustChangePassword: false }
+        : currentUser,
+    )
+  }
 
   async function register(input: RegisterInput) {
     const response = await apiRequest<AuthResponse>('/auth/register', {
@@ -150,6 +193,7 @@ async function login(identifier: string, password: string): Promise<User> {
         user,
         loading,
         login,
+        changePassword,
         register,
         registerMerchant,
         logout,

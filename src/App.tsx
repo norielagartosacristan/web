@@ -15,6 +15,7 @@ import CheckoutPage from './components/checkout/CheckoutPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import MerchantRegisterPage from './pages/auth/MerchantRegisterPage'
+import ChangePasswordPage from './pages/auth/ChangePasswordPage'
 
 import MyAccountPage from './pages/account/MyAccountPage'
 import MyAddressesPage from './pages/account/MyAddressesPage'
@@ -31,6 +32,11 @@ import AdminDashboardPage from './pages/admin/dashboard/AdminDashboardPage'
 import AdminOrdersPage from './pages/admin/orders/AdminOrdersPage'
 import DispatchCenterPage from './pages/admin/dispatch/DispatchCenterPage'
 import AdminEarningsPage from './pages/admin/earnings/AdminEarningsPage'
+import FleetOwnersPage from './pages/admin/fleets/FleetOwnersPage'
+import FleetBatchesPage from './pages/admin/fleets/FleetBatchesPage'
+import VehicleTypesPage from './pages/admin/fleets/VehicleTypesPage'
+import FleetVehiclesPage from './pages/admin/fleets/FleetVehiclesPage'
+import DeliveryServiceTypesPage from './pages/admin/fleets/DeliveryServiceTypesPage'
 
 import MerchantRoute from './components/merchant/MerchantRoute'
 import MerchantLayout from './components/merchant/MerchantLayout'
@@ -40,7 +46,10 @@ import MerchantProductsPage from './pages/merchant/MerchantProductsPage'
 import MerchantOrdersPage from './pages/merchant/MerchantOrdersPage'
 import MerchantApplicationPage from './pages/merchant/MerchantApplicationPage'
 import AdminMerchantsPage from './pages/admin/merchants/AdminMerchantsPage'
+import MerchantStaffPage from './pages/merchant/MerchantStaffPage'
+import MerchantLoginPage from './pages/auth/MerchantLoginPage'
 
+import StaffWorkspacePage from './pages/staff/StaffWorkspacePage'
 import { useAuth } from './context/auth/AuthContext'
 
 function HomePage() {
@@ -86,6 +95,58 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function StaffRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        Loading...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (user.mustChangePassword) {
+    return <Navigate to="/change-password" replace />
+  }
+
+  if (user.role !== 'CUSTOMER') {
+    return <Navigate to="/" replace />
+  }
+
+  return <>{children}</>
+}
+
+function PasswordChangeRoute({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        Loading...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (!user.mustChangePassword) {
+    return <Navigate to="/staff" replace />
+  }
+
+  return <>{children}</>
+}
+
 function App() {
   return (
     <Routes>
@@ -95,6 +156,14 @@ function App() {
       <Route path="/stores/:slug" element={<StoreDetailsPage />} />
 
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/change-password"
+        element={
+          <PasswordChangeRoute>
+            <ChangePasswordPage />
+          </PasswordChangeRoute>
+        }
+      />
       <Route path="/register" element={<RegisterPage />} />
       <Route
         path="/merchant/register"
@@ -121,11 +190,69 @@ function App() {
         }
       />
       <Route
+        path="/admin/fleet-owners"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <FleetOwnersPage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/vehicle-types"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <VehicleTypesPage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/fleet-vehicles"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <FleetVehiclesPage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/fleet-batches"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <FleetBatchesPage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+     <Route
+        path="/staff"
+        element={
+          <StaffRoute>
+            <StaffWorkspacePage />
+          </StaffRoute>
+        }
+      />
+      <Route
         path="/admin/delivery-coverage"
         element={
           <AdminRoute>
             <AdminLayout>
               <DeliveryCoveragePage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/delivery-service-types"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <DeliveryServiceTypesPage />
             </AdminLayout>
           </AdminRoute>
         }
@@ -216,7 +343,17 @@ function App() {
           </MerchantRoute>
         }
       />
-
+      <Route
+        path="/merchant/staff"
+        element={
+          <MerchantRoute>
+            <MerchantLayout>
+              <MerchantStaffPage />
+            </MerchantLayout>
+          </MerchantRoute>
+        }
+      />
+      <Route path="/merchant/login" element={<MerchantLoginPage />} />
       <Route
         path="/merchant/products"
         element={

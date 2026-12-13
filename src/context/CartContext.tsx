@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 
+import { useAuth } from './auth/AuthContext'
+
 const API_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -113,10 +115,15 @@ function mapCartItems(cart: ApiCart): CartItem[] {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
   const [items, setItems] = useState<CartItem[]>([])
 
+  const isCustomer = user?.role === 'CUSTOMER'
+
   const refreshCart = useCallback(async () => {
-    if (!getToken()) {
+    if (loading) return
+
+    if (!isCustomer || !getToken()) {
       setItems([])
       return
     }
@@ -127,9 +134,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Failed to load cart:', error)
     }
-  }, [])
+  }, [isCustomer, loading])
 
   useEffect(() => {
+    if (loading) return
+
     void refreshCart()
 
     const handleFocus = () => {
@@ -141,9 +150,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('focus', handleFocus)
     }
-  }, [refreshCart])
+  }, [refreshCart, loading])
 
   const addToCart = async (product: AddCartProduct) => {
+    if (!isCustomer) {
+      throw new Error('Customer access required')
+    }
+
     const result = await cartRequest('/items', 'POST', {
       productId: product.id,
       quantity: 1,
@@ -153,6 +166,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }
 
   const increaseQuantity = async (id: string) => {
+    if (!isCustomer) {
+      throw new Error('Customer access required')
+    }
+
     const item = items.find((current) => current.id === id)
 
     if (!item) return
@@ -165,6 +182,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }
 
   const decreaseQuantity = async (id: string) => {
+    if (!isCustomer) {
+      throw new Error('Customer access required')
+    }
+
     const item = items.find((current) => current.id === id)
 
     if (!item) return
@@ -182,11 +203,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }
 
   const removeFromCart = async (id: string) => {
+    if (!isCustomer) {
+      throw new Error('Customer access required')
+    }
+
     const result = await cartRequest(`/items/${id}`, 'DELETE')
     setItems(mapCartItems(result.data))
   }
 
   const clearCart = async () => {
+    if (!isCustomer) {
+      throw new Error('Customer access required')
+    }
+
     await cartRequest('/', 'DELETE')
     setItems([])
   }

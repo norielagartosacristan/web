@@ -412,7 +412,7 @@ function CheckoutPage({ onBack }: CheckoutPageProps) {
             </h1>
 
             <p className="mt-2 text-slate-500">
-              Thank you for shopping with BayanDrop.
+              Thank you for shopping with MOVO GO.
             </p>
 
             <div className="mt-6 rounded-xl bg-blue-50 p-4">

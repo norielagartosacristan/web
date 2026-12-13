@@ -12,6 +12,7 @@ import {
   X,
   LogOut,
   ExternalLink,
+  Users,
 } from 'lucide-react'
 import { useAuth } from '../../context/auth/AuthContext'
 
@@ -42,6 +43,11 @@ const navigation = [
         name: 'My Stores',
         path: '/merchant/stores',
         icon: Store,
+      },
+      {
+        name: 'Staff Management',
+        path: '/merchant/staff',
+        icon: Users,
       },
     ],
   },

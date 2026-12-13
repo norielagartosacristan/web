@@ -45,3 +45,34 @@ export function getAssetUrl(path: string | null | undefined): string {
 
   return `${backendOrigin}${path.startsWith('/') ? path : `/${path}`}`
 }
+
+
+export async function apiRequestBlob(endpoint: string): Promise<Blob> {
+  const token = localStorage.getItem('bayandrop_token')
+  const headers = new Headers()
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: 'GET',
+    headers,
+    cache: 'no-store',
+  })
+
+  if (!response.ok) {
+    let message = 'Unable to load document.'
+
+    try {
+      const data = await response.json()
+      message = data.message || message
+    } catch {
+      // Keep the default error message.
+    }
+
+    throw new Error(message)
+  }
+
+  return response.blob()
+}

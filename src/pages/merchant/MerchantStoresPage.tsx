@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Store,
@@ -19,6 +18,7 @@ import {
   Search,
 } from 'lucide-react'
 import { apiRequest, getAssetUrl } from '../../services/api'
+import { useToast } from '../../components/ui/ToastProvider'
 
 interface MerchantStore {
   id: string
@@ -51,11 +51,39 @@ interface CreateStoreResponse {
   }
 }
 
+interface PSGCProvince {
+  code: string
+  name: string
+  region: string
+}
+
+interface PSGCMunicipality {
+  code: string
+  name: string
+  type: string
+  province: string
+  region: string
+}
+
+interface PSGCBarangay {
+  code: string
+  name: string
+  province: string
+  city_municipality: string
+  region: string
+}
+
+interface PSGCResponse<T> {
+  success: boolean
+  data: {
+    [key: string]: T[]
+  }
+}
+
 const initialForm = {
   name: '',
   description: '',
   phone: '',
-  address: '',
 }
 
 const statusStyles: Record<MerchantStore['status'], string> = {
@@ -81,6 +109,23 @@ export default function MerchantStoresPage() {
   const [search, setSearch] = useState('')
 
   const [form, setForm] = useState(initialForm)
+  const [provinces, setProvinces] = useState<PSGCProvince[]>([])
+const [municipalities, setMunicipalities] = useState<PSGCMunicipality[]>([])
+const [barangays, setBarangays] = useState<PSGCBarangay[]>([])
+
+const [selectedProvince, setSelectedProvince] = useState('')
+const [selectedMunicipality, setSelectedMunicipality] = useState('')
+const [selectedBarangay, setSelectedBarangay] = useState('')
+const [streetAddress, setStreetAddress] = useState('')
+const [landmark, setLandmark] = useState('')
+const [permitNumber, setPermitNumber] = useState('')
+const [newStorePermit, setNewStorePermit] = useState<File | null>(null)
+const [createdStorePendingPermit, setCreatedStorePendingPermit] =
+  useState<MerchantStore | null>(null)
+
+const [loadingProvinces, setLoadingProvinces] = useState(false)
+const [loadingMunicipalities, setLoadingMunicipalities] = useState(false)
+const [loadingBarangays, setLoadingBarangays] = useState(false)
   const [createLocation, setCreateLocation] = useState({
     latitude: null as number | null,
     longitude: null as number | null,
@@ -90,7 +135,7 @@ export default function MerchantStoresPage() {
   const [newStoreLogo, setNewStoreLogo] = useState<File | null>(null)
   const [newStoreCover, setNewStoreCover] = useState<File | null>(null)
   const [gettingLocation, setGettingLocation] = useState(false)
-
+  const { toast } = useToast()
   const [editingStore, setEditingStore] =
     useState<MerchantStore | null>(null)
 
@@ -133,6 +178,126 @@ export default function MerchantStoresPage() {
   useEffect(() => {
     void loadStores()
   }, [loadStores])
+  
+  useEffect(() => {
+  let cancelled = false
+
+  async function loadProvinces() {
+    setLoadingProvinces(true)
+
+    try {
+      const response = await apiRequest<PSGCResponse<PSGCProvince>>(
+        '/locations/provinces',
+      )
+
+      if (!cancelled) {
+        setProvinces(response.data.provinces ?? [])
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load provinces.',
+        )
+      }
+    } finally {
+      if (!cancelled) {
+        setLoadingProvinces(false)
+      }
+    }
+  }
+
+  void loadProvinces()
+
+  return () => {
+    cancelled = true
+  }
+}, [])
+
+useEffect(() => {
+  let cancelled = false
+
+  setMunicipalities([])
+  setBarangays([])
+  setSelectedMunicipality('')
+  setSelectedBarangay('')
+
+  if (!selectedProvince) return
+
+  async function loadMunicipalities() {
+    setLoadingMunicipalities(true)
+
+    try {
+      const response = await apiRequest<
+        PSGCResponse<PSGCMunicipality>
+      >(`/locations/provinces/${selectedProvince}/municipalities`)
+
+      if (!cancelled) {
+        setMunicipalities(response.data.municipalities ?? [])
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load municipalities.',
+        )
+      }
+    } finally {
+      if (!cancelled) {
+        setLoadingMunicipalities(false)
+      }
+    }
+  }
+
+  void loadMunicipalities()
+
+  return () => {
+    cancelled = true
+  }
+}, [selectedProvince])
+
+useEffect(() => {
+  let cancelled = false
+
+  setBarangays([])
+  setSelectedBarangay('')
+
+  if (!selectedMunicipality) return
+
+  async function loadBarangays() {
+    setLoadingBarangays(true)
+
+    try {
+      const response = await apiRequest<
+        PSGCResponse<PSGCBarangay>
+      >(`/locations/municipalities/${selectedMunicipality}/barangays`)
+
+      if (!cancelled) {
+        setBarangays(response.data.barangays ?? [])
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load barangays.',
+        )
+      }
+    } finally {
+      if (!cancelled) {
+        setLoadingBarangays(false)
+      }
+    }
+  }
+
+  void loadBarangays()
+
+  return () => {
+    cancelled = true
+  }
+}, [selectedMunicipality])
 
   function updateField(
     field: keyof typeof initialForm,
@@ -167,27 +332,81 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
     return
   }
 
+ if (!newStorePermit) {
+  toast.warning(
+    'Please upload your business permit document.',
+    'Business Permit Required',
+  )
+  return
+}
+
+  if (
+    !createdStorePendingPermit &&
+    (!selectedProvince ||
+      !selectedMunicipality ||
+      !selectedBarangay ||
+      !streetAddress.trim() ||
+      !permitNumber.trim())
+  ) {
+    setError('Please complete all required store and location fields.')
+    return
+  }
+
   setSubmitting(true)
 
   try {
-    const response = await apiRequest<CreateStoreResponse>(
-      '/merchant/stores',
+    let targetStore = createdStorePendingPermit
+    let createMessage = ''
+
+    // Create the Store only once.
+    // If permit upload previously failed, reuse the existing Store.
+    if (!targetStore) {
+      const response = await apiRequest<CreateStoreResponse>(
+        '/merchant/stores',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: form.name.trim(),
+            description: form.description.trim(),
+            phone: form.phone.trim(),
+            provinceCode: selectedProvince,
+            municipalityCode: selectedMunicipality,
+            barangayCode: selectedBarangay,
+            streetAddress: streetAddress.trim(),
+            landmark: landmark.trim(),
+            permitNumber: permitNumber.trim(),
+            latitude: createLocation.latitude,
+            longitude: createLocation.longitude,
+          }),
+        },
+      )
+
+      targetStore = response.data.store
+      createMessage = response.message || 'Store application created.'
+
+      setCreatedStorePendingPermit(targetStore)
+      setStores((current) => [
+        targetStore!,
+        ...current.filter((store) => store.id !== targetStore!.id),
+      ])
+    }
+
+    // Upload the required business permit.
+    const permitData = new FormData()
+    permitData.append('document', newStorePermit)
+
+    await apiRequest(
+      `/merchant/stores/${targetStore.id}/permit`,
       {
         method: 'POST',
-        body: JSON.stringify({
-          name: form.name.trim(),
-          description: form.description.trim(),
-          phone: form.phone.trim(),
-          address: form.address.trim(),
-          latitude: createLocation.latitude,
-          longitude: createLocation.longitude,
-        }),
+        body: permitData,
       },
     )
 
-    const createdStore = response.data.store
-    setStores((current) => [createdStore, ...current])
+    // Permit upload succeeded. Clear the retry state.
+    setCreatedStorePendingPermit(null)
 
+    // Upload optional store images.
     const uploads: Promise<unknown>[] = []
 
     if (newStoreLogo) {
@@ -196,7 +415,7 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
 
       uploads.push(
         apiRequest(
-          `/merchant/stores/${createdStore.id}/logo`,
+          `/merchant/stores/${targetStore.id}/logo`,
           {
             method: 'POST',
             body: logoData,
@@ -211,7 +430,7 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
 
       uploads.push(
         apiRequest(
-          `/merchant/stores/${createdStore.id}/coverImage`,
+          `/merchant/stores/${targetStore.id}/coverImage`,
           {
             method: 'POST',
             body: coverData,
@@ -221,34 +440,49 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
     }
 
     const uploadResults = await Promise.allSettled(uploads)
+
     const failedUploads = uploadResults.filter(
       (result) => result.status === 'rejected',
     ).length
 
+    // Reset the form after the required permit has uploaded.
     setForm(initialForm)
+    setSelectedProvince('')
+    setSelectedMunicipality('')
+    setSelectedBarangay('')
+    setStreetAddress('')
+    setLandmark('')
+    setPermitNumber('')
+    setNewStorePermit(null)
     setNewStoreLogo(null)
     setNewStoreCover(null)
+
     setCreateLocation({
       latitude: null,
       longitude: null,
     })
+
     setModalOpen(false)
 
     if (failedUploads > 0) {
       setSuccess(
-        'Store application created, but one or more images could not be uploaded. You can upload them from Store Management.',
+        'Store application and business permit submitted. However, one or more optional images could not be uploaded.',
       )
-      setError('Please check the store images and upload them again.')
+      setError('You can upload the missing images from Store Management.')
     } else {
       setSuccess(
-        response.message || 'Store application submitted successfully.',
+        createMessage
+          ? `${createMessage} Business permit uploaded successfully.`
+          : 'Business permit uploaded successfully.',
       )
     }
 
     await loadStores(false)
   } catch (err) {
     setError(
-      err instanceof Error ? err.message : 'Unable to create store.',
+      err instanceof Error
+        ? err.message
+        : 'Unable to complete store application.',
     )
   } finally {
     setSubmitting(false)
@@ -874,89 +1108,242 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
               />
             </FormField>
 
-            <FormField label="Store Address">
-              <textarea
-                value={form.address}
-                onChange={(e) => updateField('address', e.target.value)}
+            <FormField label="Province">
+            <select
+              value={selectedProvince}
+              onChange={(e) => setSelectedProvince(e.target.value)}
+              required
+              className={inputClass}
+            >
+              <option value="">
+                {loadingProvinces ? 'Loading provinces...' : 'Select Province'}
+              </option>
+              {provinces.map((province) => (
+                <option key={province.code} value={province.code}>
+                  {province.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Municipality / City">
+            <select
+              value={selectedMunicipality}
+              onChange={(e) => setSelectedMunicipality(e.target.value)}
+              required
+              disabled={!selectedProvince || loadingMunicipalities}
+              className={inputClass}
+            >
+              <option value="">
+                {loadingMunicipalities
+                  ? 'Loading municipalities...'
+                  : 'Select Municipality / City'}
+              </option>
+              {municipalities.map((municipality) => (
+                <option key={municipality.code} value={municipality.code}>
+                  {municipality.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Barangay">
+            <select
+              value={selectedBarangay}
+              onChange={(e) => setSelectedBarangay(e.target.value)}
+              required
+              disabled={!selectedMunicipality || loadingBarangays}
+              className={inputClass}
+            >
+              <option value="">
+                {loadingBarangays ? 'Loading barangays...' : 'Select Barangay'}
+              </option>
+              {barangays.map((barangay) => (
+                <option key={barangay.code} value={barangay.code}>
+                  {barangay.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Street Address">
+            <input
+              type="text"
+              value={streetAddress}
+              onChange={(e) => setStreetAddress(e.target.value)}
+              required
+              minLength={3}
+              maxLength={255}
+              placeholder="House No., Street, Purok or Sitio"
+              className={inputClass}
+            />
+          </FormField>
+
+          <FormField label="Landmark (Optional)">
+            <input
+              type="text"
+              value={landmark}
+              onChange={(e) => setLandmark(e.target.value)}
+              maxLength={255}
+              placeholder="Near school, church, market, etc."
+              className={inputClass}
+            />
+          </FormField>
+
+          <div className="border-t border-gray-100 pt-5">
+            <h3 className="mb-4 text-sm font-bold text-[#102A4C]">
+              Business Permit Information
+            </h3>
+
+            <FormField label="Business Permit Number">
+              <input
+                type="text"
+                value={permitNumber}
+                onChange={(e) => setPermitNumber(e.target.value)}
                 required
-                minLength={5}
-                maxLength={255}
-                rows={2}
-                placeholder="Street, Barangay, Municipality, Province"
+                maxLength={100}
+                placeholder="Enter your business permit number"
                 className={inputClass}
               />
             </FormField>
+            <div className="mt-4">
+            <label className="mb-2 block text-sm font-semibold text-[#102A4C]">
+              Business Permit Document
+              <span className="ml-1 text-red-500">*</span>
+            </label>
 
-<div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-4">
-  <div>
-    <h3 className="text-sm font-bold text-[#102A4C]">
-      Store GPS Location
-    </h3>
-    <p className="mt-1 text-xs text-gray-500">
-      Set your exact store location so riders can navigate directly to your store.
-    </p>
-  </div>
+            <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-[#F8FAFD] p-4 text-center transition hover:border-[#2878E5] hover:bg-blue-50">
+              {newStorePermit ? (
+                <>
+                  <CheckCircle2 size={27} className="mb-2 text-blue-600" />
+                  <span className="text-sm font-semibold text-[#102A4C]">
+                    {newStorePermit.name}
+                  </span>
+                  <span className="mt-1 text-xs text-gray-400">
+                    Click to change document
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Upload size={27} className="mb-2 text-[#2878E5]" />
+                  <span className="text-sm font-semibold text-[#102A4C]">
+                    Upload Business Permit
+                  </span>
+                  <span className="mt-1 text-xs text-gray-400">
+                    PDF, JPG, PNG or WebP · Maximum 10 MB
+                  </span>
+                </>
+              )}
 
-  <button
-    type="button"
-    onClick={handleGetCreateLocation}
-    disabled={gettingCreateLocation}
-    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#102A4C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#183D68] disabled:opacity-60"
-  >
-    {gettingCreateLocation ? (
-      <Loader2 size={17} className="animate-spin" />
-    ) : (
-      <MapPin size={17} />
-    )}
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
 
-    {gettingCreateLocation
-      ? 'Getting Location...'
-      : 'Use My Current Location'}
-  </button>
+                  if (!file) return
 
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    <FormField label="Latitude">
-      <input
-        type="number"
-        step="any"
-        value={createLocation.latitude ?? ''}
-        onChange={(e) =>
-          setCreateLocation((current) => ({
-            ...current,
-            latitude:
-              e.target.value === '' ? null : Number(e.target.value),
-          }))
-        }
-        placeholder="Latitude"
-        className={inputClass}
-      />
-    </FormField>
+                  const allowedTypes = [
+                    'application/pdf',
+                    'image/jpeg',
+                    'image/png',
+                    'image/webp',
+                  ]
 
-    <FormField label="Longitude">
-      <input
-        type="number"
-        step="any"
-        value={createLocation.longitude ?? ''}
-        onChange={(e) =>
-          setCreateLocation((current) => ({
-            ...current,
-            longitude:
-              e.target.value === '' ? null : Number(e.target.value),
-          }))
-        }
-        placeholder="Longitude"
-        className={inputClass}
-      />
-    </FormField>
-  </div>
+                  if (!allowedTypes.includes(file.type)) {
+                    setError('Only PDF, JPG, PNG, and WebP documents are allowed.')
+                    setNewStorePermit(null)
+                  } else if (file.size > 10 * 1024 * 1024) {
+                    setError('Business permit document must not exceed 10 MB.')
+                    setNewStorePermit(null)
+                  } else {
+                    setError('')
+                    setNewStorePermit(file)
+                  }
 
-  <p className="text-xs text-gray-500">
-    {createLocation.latitude !== null &&
-    createLocation.longitude !== null
-      ? 'GPS coordinates captured successfully.'
-      : 'No GPS coordinates set. You can capture or enter them manually.'}
-  </p>
-</div>
+                  e.target.value = ''
+                }}
+              />
+            </label>
+
+            <p className="mt-2 text-xs text-gray-500">
+              Upload a clear and readable copy of your store's business permit.
+              This document will only be accessible to authorized administrators.
+            </p>
+          </div>
+          </div>
+
+          <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#102A4C]">
+                Store GPS Location
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Set your exact store location so riders can navigate directly to your store.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGetCreateLocation}
+              disabled={gettingCreateLocation}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#102A4C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#183D68] disabled:opacity-60"
+            >
+              {gettingCreateLocation ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <MapPin size={17} />
+              )}
+
+              {gettingCreateLocation
+                ? 'Getting Location...'
+                : 'Use My Current Location'}
+            </button>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Latitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={createLocation.latitude ?? ''}
+                  onChange={(e) =>
+                    setCreateLocation((current) => ({
+                      ...current,
+                      latitude:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                  placeholder="Latitude"
+                  className={inputClass}
+                />
+              </FormField>
+
+              <FormField label="Longitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={createLocation.longitude ?? ''}
+                  onChange={(e) =>
+                    setCreateLocation((current) => ({
+                      ...current,
+                      longitude:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                  placeholder="Longitude"
+                  className={inputClass}
+                />
+              </FormField>
+            </div>
+
+            <p className="text-xs text-gray-500">
+              {createLocation.latitude !== null &&
+              createLocation.longitude !== null
+                ? 'GPS coordinates captured successfully.'
+                : 'No GPS coordinates set. You can capture or enter them manually.'}
+            </p>
+          </div>
 
 
             {/* Store Images */}
@@ -1266,10 +1653,9 @@ async function handleCreateStore(e: FormEvent<HTMLFormElement>) {
                   )}
 
                   {uploadingImage === 'logo' ? 'Uploading...' : 'Change Logo'}
-
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="application/pdf,image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={uploadingImage !== null}
                     onChange={(e) => {

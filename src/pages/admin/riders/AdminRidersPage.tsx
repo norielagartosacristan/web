@@ -10,14 +10,21 @@ import {
   UserCheck,
   Phone,
   Hash,
+  Mail,
 } from 'lucide-react'
-import { apiRequest } from '../../../services/api'
+import { apiRequest, apiRequestBlob } from '../../../services/api'
+import RiderApplicationsPanel from './RiderApplicationsPanel'
 
 interface Rider {
   id: string
   vehicleType: string | null
   plateNumber: string | null
   isAvailable: boolean
+  isOnline: boolean
+  deliveries: {
+    id: string
+    status: string
+  }[]
   user: {
     id: string
     firstName: string
@@ -72,14 +79,25 @@ export default function AdminRidersPage() {
   const [form, setForm] = useState<RiderForm>(initialForm)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [selfieUrls, setSelfieUrls] = useState<Record<string, string>>({})
+  const [selectedRider, setSelectedRider] = useState<Rider | null>(null)
   const totalRiders = riders.length
 
+const hasActiveDelivery = (rider: Rider) =>
+  rider.deliveries?.some((delivery) =>
+    ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].includes(delivery.status),
+  ) ?? false
+
 const availableRiders = riders.filter(
-  (rider) => rider.isAvailable,
+  (rider) => rider.isOnline && !hasActiveDelivery(rider),
 ).length
 
 const busyRiders = riders.filter(
-  (rider) => !rider.isAvailable,
+  (rider) => hasActiveDelivery(rider),
+).length
+
+const offlineRiders = riders.filter(
+  (rider) => !rider.isOnline && !hasActiveDelivery(rider),
 ).length
 
   const loadRiders = useCallback(async () => {
@@ -106,6 +124,57 @@ const busyRiders = riders.filter(
   useEffect(() => {
     void loadRiders()
   }, [loadRiders])
+
+  useEffect(() => {
+  let cancelled = false
+  const objectUrls: string[] = []
+
+  async function loadSelfies() {
+    const results = await Promise.allSettled(
+      riders.map(async (rider) => {
+        const blob = await apiRequestBlob(
+          `/admin/riders/applications/${rider.id}/documents/selfiePhoto`,
+        )
+
+        return {
+          riderId: rider.id,
+          url: URL.createObjectURL(blob),
+        }
+      }),
+    )
+
+    if (cancelled) {
+      results.forEach((result) => {
+        if (result.status === 'fulfilled') {
+          URL.revokeObjectURL(result.value.url)
+        }
+      })
+      return
+    }
+
+    const urls: Record<string, string> = {}
+
+    results.forEach((result) => {
+      if (result.status === 'fulfilled') {
+        urls[result.value.riderId] = result.value.url
+        objectUrls.push(result.value.url)
+      }
+    })
+
+    setSelfieUrls(urls)
+  }
+
+  if (riders.length > 0) {
+    void loadSelfies()
+  } else {
+    setSelfieUrls({})
+  }
+
+  return () => {
+    cancelled = true
+    objectUrls.forEach((url) => URL.revokeObjectURL(url))
+  }
+}, [riders])
 
   function updateField(
     field: keyof RiderForm,
@@ -160,14 +229,15 @@ const busyRiders = riders.filter(
   }
 
 
- return (
+return (
   <div className="space-y-6">
+    <RiderApplicationsPanel />
 
         {/* Page Header */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold tracking-wider text-orange-600">
-              BAYANDROP ADMIN
+              MOVO GO
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">
@@ -210,7 +280,7 @@ const busyRiders = riders.filter(
 
        
         {/* Rider Summary */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
             label="Total Registered Riders"
             value={totalRiders}
@@ -230,6 +300,12 @@ const busyRiders = riders.filter(
             value={busyRiders}
             icon={<AlertCircle size={24} />}
             color="blue"
+        />
+        <SummaryCard
+          label="Offline Riders"
+          value={offlineRiders}
+          icon={<AlertCircle size={24} />}
+          color="blue"
         />
         </div>
 
@@ -423,11 +499,11 @@ const busyRiders = riders.filter(
           <div className="flex flex-col justify-between gap-2 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-lg font-bold text-gray-900">
-                Available Riders
+                Approved Riders
               </h2>
 
               <p className="mt-1 text-sm text-gray-500">
-                Riders eligible for delivery assignment.
+                Approved riders in your delivery fleet.
               </p>
             </div>
 
@@ -464,15 +540,24 @@ const busyRiders = riders.filter(
           ) : (
             <div className="divide-y divide-gray-100">
               {riders.map((rider) => (
-                <div
-                  key={rider.id}
-                  className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
-                >
+                <button
+                    key={rider.id}
+                    type="button"
+                    onClick={() => setSelectedRider(rider)}
+                    className="flex w-full flex-col justify-between gap-4 p-5 text-left transition hover:bg-blue-50/40 sm:flex-row sm:items-center"
+                  >
                   <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-                      <Bike size={24} />
-                    </div>
-
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[#102A4C] text-lg font-bold text-white shadow-sm">
+                        {selfieUrls[rider.id] ? (
+                          <img
+                            src={selfieUrls[rider.id]}
+                            alt={`${rider.user.firstName} ${rider.user.lastName}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          `${rider.user.firstName.charAt(0)}${rider.user.lastName.charAt(0)}`.toUpperCase()
+                        )}
+                      </div>
                     <div className="min-w-0">
                       <h3 className="font-semibold text-gray-900">
                         {rider.user.firstName} {rider.user.lastName}
@@ -501,28 +586,150 @@ const busyRiders = riders.filter(
                     </div>
                   </div>
 
-                  <span
-                    className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      rider.isAvailable
+                  {(() => {
+                    const isBusy = hasActiveDelivery(rider)
+                    const isOnline = rider.isOnline
+
+                    const label = isBusy
+                      ? 'ASSIGNED / BUSY'
+                      : isOnline
+                        ? 'AVAILABLE'
+                        : 'OFFLINE'
+
+                    const colorClass = isBusy
+                      ? 'bg-blue-50 text-blue-700'
+                      : isOnline
                         ? 'bg-green-50 text-green-700'
-                        : 'bg-blue-50 text-blue-700'
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        rider.isAvailable
-                          ? 'bg-green-500'
-                          : 'bg-blue-500'
-                      }`}
-                    />
-                    {rider.isAvailable ? 'AVAILABLE' : 'ASSIGNED / BUSY'}
-                  </span>
-                </div>
+                        : 'bg-gray-100 text-gray-600'
+
+                    const dotClass = isBusy
+                      ? 'bg-blue-500'
+                      : isOnline
+                        ? 'bg-green-500'
+                        : 'bg-gray-400'
+
+                    return (
+                      <span
+                        className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${colorClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+                        {label}
+                      </span>
+                    )
+                  })()}
+                </button>
               ))}
             </div>
           )}
         </div>
+          {selectedRider && (
+  <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#102A4C]/60 p-3 backdrop-blur-sm">
+    <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="flex items-center justify-between border-b border-gray-100 p-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#2878E5]">
+            MOVO GO / Rider Fleet
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-[#102A4C]">
+            Rider Profile
+          </h2>
+        </div>
 
+        <button
+          type="button"
+          onClick={() => setSelectedRider(null)}
+          className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+          aria-label="Close rider profile"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      <div className="space-y-5 p-5">
+        <div className="flex items-center gap-4">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#102A4C] text-2xl font-bold text-white">
+            {selfieUrls[selectedRider.id] ? (
+              <img
+                src={selfieUrls[selectedRider.id]}
+                alt="Rider selfie"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              `${selectedRider.user.firstName.charAt(0)}${selectedRider.user.lastName.charAt(0)}`.toUpperCase()
+            )}
+          </div>
+
+          <div className="min-w-0">
+            <h3 className="text-xl font-bold text-[#102A4C]">
+              {selectedRider.user.firstName}{' '}
+              {selectedRider.user.lastName}
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {selectedRider.user.phone}
+            </p>
+            <span className="mt-2 inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+              APPROVED RIDER
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-sm font-bold text-[#102A4C]">
+            Personal Information
+          </h4>
+
+          <InfoRow
+            icon={<Phone size={16} />}
+            label="Phone"
+            value={selectedRider.user.phone}
+          />
+
+          <InfoRow
+            icon={<Mail size={16} />}
+            label="Email"
+            value={selectedRider.user.email || 'Not provided'}
+          />
+        </div>
+
+        <div className="space-y-3 border-t border-gray-100 pt-4">
+          <h4 className="text-sm font-bold text-[#102A4C]">
+            Vehicle Information
+          </h4>
+
+          <InfoRow
+            icon={<Bike size={16} />}
+            label="Vehicle Type"
+            value={selectedRider.vehicleType || 'Not provided'}
+          />
+
+          <InfoRow
+            icon={<Hash size={16} />}
+            label="Plate Number"
+            value={selectedRider.plateNumber || 'Not provided'}
+          />
+        </div>
+
+        <div className="border-t border-gray-100 pt-4">
+         <span
+            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-bold ${
+              hasActiveDelivery(selectedRider)
+                ? 'bg-blue-50 text-blue-700'
+                : selectedRider.isOnline
+                  ? 'bg-green-50 text-green-700'
+                  : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            {hasActiveDelivery(selectedRider)
+              ? 'ASSIGNED / BUSY'
+              : selectedRider.isOnline
+                ? 'AVAILABLE'
+                : 'OFFLINE'}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
       </div>
   )
 }
@@ -595,6 +802,28 @@ function FormField({
         autoComplete="off"
         className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
       />
+    </div>
+  )
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-3">
+      <span className="text-gray-400">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-xs text-gray-400">{label}</p>
+        <p className="break-words text-sm font-semibold text-gray-800">
+          {value}
+        </p>
+      </div>
     </div>
   )
 }

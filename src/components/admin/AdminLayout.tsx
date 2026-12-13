@@ -18,6 +18,8 @@ import {
   LogOut,
   PackageCheck,
   Search,
+  Building2,
+  Truck,
 } from 'lucide-react'
 import { useAuth } from '../../context/auth/AuthContext'
 
@@ -73,6 +75,31 @@ const navigation = [
         name: 'Delivery Zones',
         path: '/admin/delivery-coverage',
         icon: MapPinned,
+      },
+      {
+        name: 'Fleet Owners',
+        path: '/admin/fleet-owners',
+        icon: Building2,
+      },
+      {
+        name: 'Delivery Batches',
+        path: '/admin/fleet-batches',
+        icon: Truck,
+      },
+     {
+        name: 'Vehicle Types',
+        path: '/admin/vehicle-types',
+        icon: Truck,
+      },
+      {
+        name: 'Fleet Vehicles',
+        path: '/admin/fleet-vehicles',
+        icon: Truck,
+      },
+      {
+        name: 'Delivery Services',
+        path: '/admin/delivery-service-types',
+        icon: Truck,
       },
     ],
   },
@@ -156,7 +183,7 @@ export default function AdminLayout({
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <div className="text-lg font-extrabold tracking-tight">
-                  Bayan<span className="text-green-400">Drop</span>
+                  MOVO <span className="text-[#2878E5]">GO</span>
                 </div>
                 <div className="text-[9px] font-semibold tracking-[0.2em] text-slate-400">
                   ADMIN CONSOLE
@@ -277,7 +304,7 @@ export default function AdminLayout({
 
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-slate-400">
-                BayanDrop / Administration
+                MOVO GO / Administration
               </div>
               <h1 className="truncate text-sm font-bold text-slate-800 sm:text-base">
                 {currentPage}
@@ -328,7 +355,7 @@ export default function AdminLayout({
 
         {/* Footer */}
         <footer className="border-t border-slate-200/80 px-6 py-5 text-center text-[11px] text-slate-400">
-          BayanDrop Administration Console
+          MOVO GO Administration Console
           <span className="mx-2">·</span>
           Ragay, Camarines Sur
         </footer>
