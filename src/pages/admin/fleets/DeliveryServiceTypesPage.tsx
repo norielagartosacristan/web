@@ -84,14 +84,18 @@ export default function DeliveryServiceTypesPage() {
     setError('')
 
     try {
-      const [serviceResult, vehicleResult] = await Promise.all([
-        apiRequest<ApiResponse<{ serviceTypes: DeliveryServiceType[] }>>(
-          '/admin/fleet/service-types',
-        ),
-        apiRequest<ApiResponse<{ vehicleTypes: VehicleType[] }>>(
-          '/admin/fleet/vehicle-types',
-        ),
-      ])
+     const [serviceResult, vehicleResult] = await Promise.all([
+      apiRequest<ApiResponse<{ serviceTypes: DeliveryServiceType[] }>>(
+        '/admin/fleet/service-types',
+        {},
+        'internal',
+      ),
+      apiRequest<ApiResponse<{ vehicleTypes: VehicleType[] }>>(
+        '/admin/fleet/vehicle-types',
+        {},
+        'internal',
+      ),
+    ])
 
       setServiceTypes(serviceResult.data.serviceTypes || [])
       setVehicleTypes(vehicleResult.data.vehicleTypes || [])
@@ -146,21 +150,23 @@ export default function DeliveryServiceTypesPage() {
 
     try {
       if (editingService) {
-        await apiRequest<ApiResponse<{ serviceType: DeliveryServiceType }>>(
-          `/admin/fleet/service-types/${editingService.id}`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          },
-        )
+            await apiRequest<ApiResponse<{ serviceType: DeliveryServiceType }>>(
+        `/admin/fleet/service-types/${editingService.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        },
+        'internal',
+      )
         setSuccess('Delivery Service Type updated successfully.')
       } else {
-        await apiRequest<ApiResponse<{ serviceType: DeliveryServiceType }>>(
+       await apiRequest<ApiResponse<{ serviceType: DeliveryServiceType }>>(
           '/admin/fleet/service-types',
           {
             method: 'POST',
             body: JSON.stringify(payload),
           },
+          'internal',
         )
         setSuccess('Delivery Service Type created successfully.')
       }
@@ -197,6 +203,7 @@ export default function DeliveryServiceTypesPage() {
           method: 'PATCH',
           body: JSON.stringify({ isActive: !service.isActive }),
         },
+        'internal',
       )
 
       setSuccess(`Service Type ${action}d successfully.`)
@@ -235,7 +242,7 @@ export default function DeliveryServiceTypesPage() {
     setSuccess('')
 
     try {
-      await apiRequest<ApiResponse<{ vehicleType: VehicleType }>>(
+     await apiRequest<ApiResponse<{ vehicleType: VehicleType }>>(
         `/admin/fleet/vehicle-types/${compatibilityVehicle.id}/services`,
         {
           method: 'PUT',
@@ -243,6 +250,7 @@ export default function DeliveryServiceTypesPage() {
             serviceTypeIds: selectedServiceIds,
           }),
         },
+        'internal',
       )
 
       setSuccess(

@@ -58,9 +58,11 @@ export default function AdminDashboardPage() {
     setError('')
 
     try {
-      const response = await apiRequest<DashboardResponse>(
-        '/admin/dashboard/stats',
-      )
+     const response = await apiRequest<DashboardResponse>(
+  '/admin/dashboard/stats',
+  {},
+  'internal',
+)
 
       setStats(response.data.stats)
     } catch (err) {

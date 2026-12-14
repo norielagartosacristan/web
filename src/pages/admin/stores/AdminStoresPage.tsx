@@ -61,7 +61,11 @@ export default function AdminStoresPage() {
     setError('')
 
     try {
-      const response = await apiRequest<StoresResponse>('/admin/stores')
+      const response = await apiRequest<StoresResponse>(
+        '/admin/stores',
+        {},
+        'internal',
+      )
       setStores(response.data.stores)
     } catch (err) {
       setError(
@@ -95,9 +99,10 @@ export default function AdminStoresPage() {
     setSuccess('')
 
     try {
-      const response = await apiRequest<ApproveResponse>(
+     const response = await apiRequest<ApproveResponse>(
         `/admin/stores/${store.id}/approve`,
         { method: 'PATCH' },
+        'internal',
       )
 
       setStores((current) =>
@@ -118,7 +123,7 @@ export default function AdminStoresPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold tracking-wider text-orange-600">
-              BAYANDROP ADMIN
+              MOVO ADMIN
             </p>
             <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">
               Store Applications

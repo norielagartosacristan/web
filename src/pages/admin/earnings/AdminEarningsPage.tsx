@@ -160,12 +160,18 @@ export default function AdminEarningsPage() {
         await Promise.all([
           apiRequest<CommissionResponse>(
             '/admin/earnings/commission',
+             {},
+          'internal',
           ),
           apiRequest<SummaryResponse>(
             '/admin/earnings/summary',
+             {},
+          'internal',
           ),
           apiRequest<RecordsResponse>(
             `/admin/earnings/records?${query.toString()}`,
+             {},
+         'internal',
           ),
         ])
 
@@ -284,6 +290,7 @@ export default function AdminEarningsPage() {
             platformPercentage: platform,
           }),
         },
+        'internal'
       )
 
       setSettings(response.data)

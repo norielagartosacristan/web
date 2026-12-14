@@ -140,9 +140,11 @@ export default function FleetBatchesPage() {
     setError('')
 
     try {
-      const response = await apiRequest<ListResponse<FleetBatch[]>>(
-        '/admin/fleet-batches',
-      )
+    const response = await apiRequest<ListResponse<FleetBatch[]>>(
+      '/admin/fleet-batches',
+      {},
+      'internal',
+    )
       setBatches(response.data)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load Fleet Batches.')
@@ -222,23 +224,22 @@ async function openCreateModal() {
 
   try {
     const [vehicleResponse, riderResponse, deliveryResponse] =
-      await Promise.all([
-        apiRequest<{
-          success: boolean
-          data: { vehicles: FleetVehicle[] }
-        }>('/admin/fleet/vehicles'),
+    await Promise.all([
+      apiRequest<{
+        success: boolean
+        data: { vehicles: FleetVehicle[] }
+      }>('/admin/fleet/vehicles', {}, 'internal'),
 
-        apiRequest<{
-          success: boolean
-          data: { riders: Rider[] }
-        }>('/admin/riders'),
+      apiRequest<{
+        success: boolean
+        data: { riders: Rider[] }
+      }>('/admin/riders', {}, 'internal'),
 
-        apiRequest<{
-          success: boolean
-          data: { deliveries: ReadyDelivery[] }
-        }>('/admin/riders/deliveries/ready'),
-      ])
-
+      apiRequest<{
+        success: boolean
+        data: { deliveries: ReadyDelivery[] }
+      }>('/admin/riders/deliveries/ready', {}, 'internal'),
+    ])
     setVehicles(
       Array.isArray(vehicleResponse.data?.vehicles)
         ? vehicleResponse.data.vehicles
@@ -307,7 +308,7 @@ async function openCreateModal() {
     setSuccess('')
 
     try {
-      const response = await apiRequest<{
+     const response = await apiRequest<{
         success: boolean
         message: string
       }>('/admin/fleet-batches', {
@@ -318,7 +319,7 @@ async function openCreateModal() {
           deliveryIds: selectedDeliveryIds,
           notes: notes.trim() || undefined,
         }),
-      })
+      }, 'internal')
 
       setSuccess(response.message || 'Fleet Batch created successfully.')
       setShowCreateModal(false)
@@ -349,12 +350,12 @@ async function openCreateModal() {
     setSuccess('')
 
     try {
-      const response = await apiRequest<{
+    const response = await apiRequest<{
         success: boolean
         message: string
       }>(`/admin/fleet-batches/${batchId}/${action}`, {
         method: 'PATCH',
-      })
+      }, 'internal')
 
       setSuccess(response.message)
       await loadBatches()

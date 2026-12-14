@@ -62,10 +62,11 @@ export default function AdminMerchantsPage() {
     setError('')
 
     try {
-      const response = await apiRequest<ApplicationsResponse>(
+     const response = await apiRequest<ApplicationsResponse>(
         '/admin/merchants',
+        {},
+        'internal',
       )
-
       setApplications(response.data.merchants)
     } catch (err) {
       setError(
@@ -84,7 +85,7 @@ export default function AdminMerchantsPage() {
 
   async function handleApprove(application: MerchantApplication) {
     const confirmed = window.confirm(
-      `Approve ${application.businessName} as a MOVO GO Merchant?`,
+      `Approve ${application.businessName} as a MOVO Merchant?`,
     )
 
     if (!confirmed) return
@@ -97,6 +98,7 @@ export default function AdminMerchantsPage() {
       const response = await apiRequest<ActionResponse>(
         `/admin/merchants/${application.id}/approve`,
         { method: 'PATCH' },
+        'internal',
       )
 
       setApplications((current) =>
@@ -134,7 +136,7 @@ export default function AdminMerchantsPage() {
     setSuccess('')
 
     try {
-      const response = await apiRequest<ActionResponse>(
+     const response = await apiRequest<ActionResponse>(
         `/admin/merchants/${application.id}/reject`,
         {
           method: 'PATCH',
@@ -142,6 +144,7 @@ export default function AdminMerchantsPage() {
             rejectionReason: rejectionReason.trim(),
           }),
         },
+        'internal',
       )
 
       setApplications((current) =>
@@ -167,7 +170,7 @@ export default function AdminMerchantsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm font-semibold tracking-wider text-[#2878E5]">
-            MOVO GO ADMIN
+            MOVO ADMIN
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-[#102A4C] sm:text-3xl">

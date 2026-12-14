@@ -206,7 +206,7 @@ function HeroSection() {
               <h2 className="mt-5 text-3xl font-extrabold md:text-4xl">
                 Love Local.
                 <br />
-                NOVO.
+                MOVO.
               </h2>
 
               <p className="mt-3 max-w-sm text-sm leading-6 text-white/80">

@@ -155,21 +155,29 @@ export default function FleetVehiclesPage() {
     setError('')
 
     try {
-      const [vehicleResult, fleetResult, typeResult, riderResult] =
-        await Promise.all([
-          apiRequest<ApiResponse<{ vehicles: Vehicle[] }>>(
-            '/admin/fleet/vehicles',
-          ),
-          apiRequest<ApiResponse<{ fleets: Fleet[] }>>(
-            '/admin/fleet/fleets',
-          ),
-          apiRequest<ApiResponse<{ vehicleTypes: VehicleType[] }>>(
-            '/admin/fleet/vehicle-types',
-          ),
-          apiRequest<ApiResponse<{ riders: Rider[] }>>(
-            '/admin/riders',
-          ),
-        ])
+    const [vehicleResult, fleetResult, typeResult, riderResult] =
+  await Promise.all([
+    apiRequest<ApiResponse<{ vehicles: Vehicle[] }>>(
+      '/admin/fleet/vehicles',
+      {},
+      'internal',
+    ),
+    apiRequest<ApiResponse<{ fleets: Fleet[] }>>(
+      '/admin/fleet/fleets',
+      {},
+      'internal',
+    ),
+    apiRequest<ApiResponse<{ vehicleTypes: VehicleType[] }>>(
+      '/admin/fleet/vehicle-types',
+      {},
+      'internal',
+    ),
+    apiRequest<ApiResponse<{ riders: Rider[] }>>(
+      '/admin/riders',
+      {},
+      'internal',
+    ),
+  ])
 
       setVehicles(vehicleResult.data.vehicles || [])
       setFleets(fleetResult.data.fleets || [])

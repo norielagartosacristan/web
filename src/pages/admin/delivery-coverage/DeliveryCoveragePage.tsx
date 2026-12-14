@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import {
   MapPin,
@@ -6,13 +5,10 @@ import {
   Store,
   RefreshCw,
   Loader2,
-  Save,
   CheckCircle2,
   XCircle,
 } from 'lucide-react'
-
-const API_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+import { apiRequest } from '../../../services/api'
 
 interface Municipality {
   id: string
@@ -24,50 +20,30 @@ interface Municipality {
 }
 
 interface CoverageResponse {
-  deliveryFee: number
-  updatedAt: string | null
   municipalities: Municipality[]
+}
+
+interface ApiResponse<T> {
+  data: T
 }
 
 export default function DeliveryCoveragePage() {
   const [municipalities, setMunicipalities] = useState<Municipality[]>([])
-  const [deliveryFee, setDeliveryFee] = useState('50')
   const [loading, setLoading] = useState(true)
-  const [savingFee, setSavingFee] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
 
   async function loadCoverage() {
     try {
       setLoading(true)
       setError('')
-      setMessage('')
 
-      const token = localStorage.getItem('bayandrop_token')
-
-      const response = await fetch(
-        `${API_URL}/admin/delivery-coverage`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
+      const result = await apiRequest<ApiResponse<CoverageResponse>>(
+        '/admin/delivery-coverage',
+        {},
+        'internal',
       )
 
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || 'Unable to load delivery coverage',
-        )
-      }
-
-      const data = result.data as CoverageResponse
-
-      setMunicipalities(data.municipalities || [])
-      setDeliveryFee(String(data.deliveryFee ?? 50))
-      setUpdatedAt(data.updatedAt ?? null)
+      setMunicipalities(result.data.municipalities || [])
     } catch (err) {
       setError(
         err instanceof Error
@@ -82,61 +58,6 @@ export default function DeliveryCoveragePage() {
   useEffect(() => {
     void loadCoverage()
   }, [])
-
-  async function saveDeliveryFee() {
-    const fee = Number(deliveryFee)
-
-    if (
-      !Number.isFinite(fee) ||
-      fee < 0 ||
-      !Number.isInteger(fee * 100)
-    ) {
-      setError('Enter a valid delivery fee with up to 2 decimal places.')
-      return
-    }
-
-    try {
-      setSavingFee(true)
-      setError('')
-      setMessage('')
-
-      const token = localStorage.getItem('bayandrop_token')
-
-      const response = await fetch(
-        `${API_URL}/admin/delivery-settings`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            deliveryFee: fee,
-          }),
-        },
-      )
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || 'Unable to update delivery fee',
-        )
-      }
-
-      setDeliveryFee(String(result.data.deliveryFee))
-      setUpdatedAt(result.data.updatedAt)
-      setMessage('Fixed delivery fee updated successfully.')
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to update delivery fee',
-      )
-    } finally {
-      setSavingFee(false)
-    }
-  }
 
   const coveredMunicipalities = municipalities.filter(
     (municipality) => municipality.isDeliveryAvailable,
@@ -153,7 +74,7 @@ export default function DeliveryCoveragePage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm font-semibold text-orange-600">
-            MOVO GO ADMIN
+            MOVO ADMIN
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">
@@ -178,12 +99,6 @@ export default function DeliveryCoveragePage() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
-        </div>
-      )}
-
-      {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          {message}
         </div>
       )}
 
@@ -224,66 +139,6 @@ export default function DeliveryCoveragePage() {
                 {totalActiveStores}
               </p>
             </div>
-          </div>
-
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div>
-                <h2 className="font-semibold text-gray-900">
-                  Fixed Delivery Fee
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  One delivery fee per customer checkout, regardless of the number of stores.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-sm text-gray-500">
-                <Truck size={17} />
-                Global setting
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="w-full sm:max-w-xs">
-                <label
-                  htmlFor="deliveryFee"
-                  className="mb-2 block text-sm font-medium text-gray-700"
-                >
-                  Delivery Fee (₱)
-                </label>
-
-                <input
-                  id="deliveryFee"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={deliveryFee}
-                  onChange={(event) =>
-                    setDeliveryFee(event.target.value)
-                  }
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <button
-                onClick={() => void saveDeliveryFee()}
-                disabled={savingFee || loading}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
-              >
-                {savingFee ? (
-                  <Loader2 className="animate-spin" size={16} />
-                ) : (
-                  <Save size={16} />
-                )}
-                Save Delivery Fee
-              </button>
-            </div>
-
-            {updatedAt && (
-              <p className="mt-3 text-xs text-gray-400">
-                Last updated: {new Date(updatedAt).toLocaleString()}
-              </p>
-            )}
           </div>
 
           <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">

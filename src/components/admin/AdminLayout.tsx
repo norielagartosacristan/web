@@ -1,6 +1,6 @@
 
 import { useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -20,8 +20,10 @@ import {
   Search,
   Building2,
   Truck,
+  Settings,
 } from 'lucide-react'
-import { useAuth } from '../../context/auth/AuthContext'
+import { useInternalAuth } from '../../context/internal-auth/InternalAuthContext'
+
 
 interface AdminLayoutProps {
   children: ReactNode
@@ -77,6 +79,11 @@ const navigation = [
         icon: MapPinned,
       },
       {
+        name: 'Delivery Settings',
+        path: '/admin/delivery-settings',
+        icon: Settings,
+      },
+      {
         name: 'Fleet Owners',
         path: '/admin/fleet-owners',
         icon: Building2,
@@ -129,7 +136,8 @@ export default function AdminLayout({
   children,
 }: AdminLayoutProps) {
   const location = useLocation()
-  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { user, logout } = useInternalAuth()
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -145,6 +153,11 @@ export default function AdminLayout({
   }
 
   const sidebarWidth = sidebarCollapsed ? 'w-[82px]' : 'w-[260px]'
+
+  function handleLogout() {
+  logout()
+  navigate('/admin/login', { replace: true })
+}
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-800">
@@ -183,7 +196,7 @@ export default function AdminLayout({
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <div className="text-lg font-extrabold tracking-tight">
-                  MOVO <span className="text-[#2878E5]">GO</span>
+                  MOVO
                 </div>
                 <div className="text-[9px] font-semibold tracking-[0.2em] text-slate-400">
                   ADMIN CONSOLE
@@ -304,7 +317,7 @@ export default function AdminLayout({
 
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-slate-400">
-                MOVO GO / Administration
+                MOVO / Administration
               </div>
               <h1 className="truncate text-sm font-bold text-slate-800 sm:text-base">
                 {currentPage}
@@ -344,6 +357,14 @@ export default function AdminLayout({
                     : 'Administrator'}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                className="rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+              >
+                <LogOut size={18} />
+              </button>
             </div>
           </div>
         </header>

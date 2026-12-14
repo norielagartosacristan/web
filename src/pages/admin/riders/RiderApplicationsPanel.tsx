@@ -141,8 +141,10 @@ export default function RiderApplicationsPanel() {
     setError('')
 
     try {
-      const response = await apiRequest<ApplicationsResponse>(
+     const response = await apiRequest<ApplicationsResponse>(
         `/admin/riders/applications?status=${activeStatus}`,
+        {},
+        'internal',
       )
 
       setApplications(response.data)
@@ -180,8 +182,10 @@ export default function RiderApplicationsPanel() {
       setError('')
 
       try {
-        const response = await apiRequest<ApplicationDetailsResponse>(
+       const response = await apiRequest<ApplicationDetailsResponse>(
           `/admin/riders/applications/${selectedId}`,
+          {},
+          'internal',
         )
 
         if (cancelled) return
@@ -194,9 +198,10 @@ export default function RiderApplicationsPanel() {
 
         const results = await Promise.allSettled(
           availableDocuments.map(async (type) => {
-            const blob = await apiRequestBlob(
-              `/admin/riders/applications/${selectedId}/documents/${type}`,
-            )
+        const blob = await apiRequestBlob(
+            `/admin/riders/applications/${selectedId}/documents/${type}`,
+            'internal',
+          )
 
             return {
               type,
@@ -286,9 +291,10 @@ export default function RiderApplicationsPanel() {
     setMessage('')
 
     try {
-      const response = await apiRequest<{ message: string }>(
+     const response = await apiRequest<{ message: string }>(
         `/admin/riders/applications/${details.id}/approve`,
         { method: 'PATCH' },
+        'internal',
       )
 
       setMessage(response.message || 'Rider application approved.')
@@ -323,15 +329,16 @@ export default function RiderApplicationsPanel() {
     setMessage('')
 
     try {
-      const response = await apiRequest<{ message: string }>(
-        `/admin/riders/applications/${details.id}/reject`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
-            rejectionReason: rejectReason.trim(),
-          }),
-        },
-      )
+     const response = await apiRequest<{ message: string }>(
+      `/admin/riders/applications/${details.id}/reject`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rejectionReason: rejectReason.trim(),
+        }),
+      },
+      'internal',
+    )
 
       setMessage(response.message || 'Rider application rejected.')
       setSelectedId('')
@@ -353,7 +360,7 @@ export default function RiderApplicationsPanel() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#2878E5]">
-            MOVO GO / Administration
+            MOVO / Administration
           </p>
           <h2 className="mt-1 text-xl font-bold text-[#102A4C]">
             Rider Applications
@@ -435,7 +442,7 @@ export default function RiderApplicationsPanel() {
             <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 sm:px-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#2878E5]">
-                  MOVO GO / Rider Fleet
+                  MOVO / Rider Fleet
                 </p>
                 <h3 className="mt-1 text-lg font-bold text-[#102A4C]">
                   {statusOptions.find(

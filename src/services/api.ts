@@ -1,16 +1,38 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+
+type ApiAuthType = 'customer' | 'internal'
+
+export class ApiError extends Error {
+  code?: string
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+  }
+}
+
+function getAuthToken(authType: ApiAuthType): string | null {
+  const tokenKey =
+    authType === 'internal'
+      ? 'movo_internal_token'
+      : 'bayandrop_token'
+
+  return localStorage.getItem(tokenKey)
+}
 
 export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
+  authType: ApiAuthType = 'customer',
 ): Promise<T> {
-  const token = localStorage.getItem('bayandrop_token')
+  const token = getAuthToken(authType)
 
   const headers = new Headers(options.headers)
 
   if (options.body instanceof FormData) {
-    // Let the browser set the multipart Content-Type and boundary.
     headers.delete('Content-Type')
   } else {
     headers.set('Content-Type', 'application/json')
@@ -28,8 +50,11 @@ export async function apiRequest<T>(
   const data = await response.json()
 
   if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong')
-  }
+  throw new ApiError(
+    data.message || 'Something went wrong',
+    data.code,
+  )
+}
 
   return data as T
 }
@@ -46,9 +71,11 @@ export function getAssetUrl(path: string | null | undefined): string {
   return `${backendOrigin}${path.startsWith('/') ? path : `/${path}`}`
 }
 
-
-export async function apiRequestBlob(endpoint: string): Promise<Blob> {
-  const token = localStorage.getItem('bayandrop_token')
+export async function apiRequestBlob(
+  endpoint: string,
+  authType: ApiAuthType = 'customer',
+): Promise<Blob> {
+  const token = getAuthToken(authType)
   const headers = new Headers()
 
   if (token) {

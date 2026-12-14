@@ -57,7 +57,7 @@ function CategorySection() {
         <div className="mb-10 flex items-end justify-between">
           <div>
             <span className="text-sm font-bold uppercase tracking-widest text-green-600">
-              Explore BayanDrop
+              Explore MOVO
             </span>
 
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">

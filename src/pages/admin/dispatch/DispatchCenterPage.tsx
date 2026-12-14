@@ -134,8 +134,12 @@ function DispatchCenterPage() {
     setError('')
     try {
       const [batchRes, deliveryRes] = await Promise.all([
-        apiRequest<ApiResponse<Batch[]>>('/admin/fleet-batches'),
-        apiRequest<ApiResponse<{ deliveries: Delivery[] }>>('/admin/riders/deliveries/ready'),
+        apiRequest<ApiResponse<Batch[]>>('/admin/fleet-batches', {}, 'internal'),
+        apiRequest<ApiResponse<{ deliveries: Delivery[] }>>(
+          '/admin/riders/deliveries/ready',
+          {},
+          'internal',
+        ),
       ])
       const nextBatches = Array.isArray(batchRes.data) ? batchRes.data : []
       const nextDeliveries = Array.isArray(deliveryRes.data?.deliveries)
@@ -222,11 +226,23 @@ function DispatchCenterPage() {
     setNotes('')
     setCreateSearch('')
     try {
-      const [vehicleRes, riderRes, deliveryRes] = await Promise.all([
-        apiRequest<ApiResponse<{ vehicles: Vehicle[] }>>('/admin/fleet/vehicles'),
-        apiRequest<ApiResponse<{ riders: Rider[] }>>('/admin/riders'),
-        apiRequest<ApiResponse<{ deliveries: Delivery[] }>>('/admin/riders/deliveries/ready'),
-      ])
+     const [vehicleRes, riderRes, deliveryRes] = await Promise.all([
+  apiRequest<ApiResponse<{ vehicles: Vehicle[] }>>(
+    '/admin/fleet/vehicles',
+    {},
+    'internal',
+  ),
+  apiRequest<ApiResponse<{ riders: Rider[] }>>(
+    '/admin/riders',
+    {},
+    'internal',
+  ),
+  apiRequest<ApiResponse<{ deliveries: Delivery[] }>>(
+    '/admin/riders/deliveries/ready',
+    {},
+    'internal',
+  ),
+])
       setVehicles(Array.isArray(vehicleRes.data?.vehicles) ? vehicleRes.data.vehicles : [])
       setRiders(Array.isArray(riderRes.data?.riders) ? riderRes.data.riders : [])
       setDeliveries(Array.isArray(deliveryRes.data?.deliveries) ? deliveryRes.data.deliveries : [])
@@ -260,15 +276,19 @@ function DispatchCenterPage() {
     setError('')
     setSuccess('')
     try {
-      const res = await apiRequest<ApiResponse<unknown>>('/admin/fleet-batches', {
-        method: 'POST',
-        body: JSON.stringify({
-          vehicleId,
-          operatorRiderProfileId: operatorId,
-          deliveryIds: createIds,
-          notes: notes.trim() || undefined,
-        }),
-      })
+      const res = await apiRequest<ApiResponse<unknown>>(
+        '/admin/fleet-batches',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            vehicleId,
+            operatorRiderProfileId: operatorId,
+            deliveryIds: createIds,
+            notes: notes.trim() || undefined,
+          }),
+        },
+        'internal',
+      )
       setShowCreate(false)
       setCreateIds([])
       setSuccess(res.message || 'Fleet Batch created successfully.')
@@ -294,12 +314,17 @@ function DispatchCenterPage() {
     setError('')
     setSuccess('')
     try {
-      const res = await apiRequest<ApiResponse<{
-        addedDeliveryCount: number; totalDeliveryCount: number
-      }>>(`/admin/fleet-batches/${selectedBatch.id}/deliveries`, {
-        method: 'POST',
-        body: JSON.stringify({ deliveryIds: addIds }),
-      })
+     const res = await apiRequest<ApiResponse<{
+        addedDeliveryCount: number
+        totalDeliveryCount: number
+      }>>(
+        `/admin/fleet-batches/${selectedBatch.id}/deliveries`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ deliveryIds: addIds }),
+        },
+        'internal',
+      )
       setSuccess(res.message ||
         `${res.data.addedDeliveryCount} deliveries added. Batch now has ${res.data.totalDeliveryCount}.`)
       setAddIds([])
@@ -321,8 +346,10 @@ function DispatchCenterPage() {
     setError('')
     setSuccess('')
     try {
-      const res = await apiRequest<ApiResponse<unknown>>(
-        `/admin/fleet-batches/${id}/${action}`, { method: 'PATCH' },
+     const res = await apiRequest<ApiResponse<unknown>>(
+        `/admin/fleet-batches/${id}/${action}`,
+        { method: 'PATCH' },
+        'internal',
       )
       setSuccess(res.message || `Fleet Batch ${action === 'start' ? 'started' : 'cancelled'}.`)
       await loadData()

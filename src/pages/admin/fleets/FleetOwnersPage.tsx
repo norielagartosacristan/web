@@ -94,9 +94,11 @@ export default function FleetOwnersPage() {
     if (showLoader) setRefreshing(true)
 
     try {
-      const response = await apiRequest<FleetOwnersResponse>(
-        '/admin/fleet-owners',
-      )
+    const response = await apiRequest<FleetOwnersResponse>(
+      '/admin/fleet-owners',
+      {},
+      'internal',
+    )
 
       setFleetOwners(response.data.fleetOwners || [])
       setError('')
@@ -147,7 +149,7 @@ export default function FleetOwnersPage() {
     setSuccess('')
 
     try {
-      const response = await apiRequest<CreateFleetOwnerResponse>(
+     const response = await apiRequest<CreateFleetOwnerResponse>(
         '/admin/fleet-owners',
         {
           method: 'POST',
@@ -161,6 +163,7 @@ export default function FleetOwnersPage() {
             fleetDescription: form.fleetDescription.trim(),
           }),
         },
+        'internal',
       )
 
       setSuccess(response.message || 'Fleet Owner created successfully.')

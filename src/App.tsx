@@ -38,6 +38,7 @@ import FleetBatchesPage from './pages/admin/fleets/FleetBatchesPage'
 import VehicleTypesPage from './pages/admin/fleets/VehicleTypesPage'
 import FleetVehiclesPage from './pages/admin/fleets/FleetVehiclesPage'
 import DeliveryServiceTypesPage from './pages/admin/fleets/DeliveryServiceTypesPage'
+import DeliverySettingsPage from './pages/admin/delivery-settings/DeliverySettingsPage'
 
 import MerchantRoute from './components/merchant/MerchantRoute'
 import MerchantLayout from './components/merchant/MerchantLayout'
@@ -54,6 +55,9 @@ import StaffWorkspacePage from './pages/staff/StaffWorkspacePage'
 import { useAuth } from './context/auth/AuthContext'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import UnderConstruction from './pages/UnderConstruction'
+import InternalLoginPage from './pages/admin/InternalLoginPage'
+import InternalChangePasswordPage from './pages/admin/InternalChangePasswordPage'
+import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
 
 
 function HomePage() {
@@ -80,7 +84,7 @@ function HomePage() {
 }
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, loading } = useInternalAuth()
 
   if (loading) {
     return (
@@ -91,11 +95,26 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    const hasInternalToken = Boolean(
+      localStorage.getItem('movo_internal_token'),
+    )
+
+    return (
+      <Navigate
+        to={hasInternalToken ? '/admin/change-password' : '/admin/login'}
+        replace
+      />
+    )
   }
 
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
-    return <Navigate to="/" replace />
+  if (
+    !['SUPER_ADMIN', 'MOVO_ADMIN', 'MOVO_STAFF'].includes(user.role)
+  ) {
+    return <Navigate to="/admin/login" replace />
+  }
+
+  if (user.mustChangePassword) {
+    return <Navigate to="/admin/change-password" replace />
   }
 
   return <>{children}</>
@@ -153,6 +172,36 @@ function PasswordChangeRoute({
   return <>{children}</>
 }
 
+function InternalPasswordChangeRoute({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  const { user, loading } = useInternalAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        Loading...
+      </div>
+    )
+  }
+
+  const hasInternalToken = Boolean(
+    localStorage.getItem('movo_internal_token'),
+  )
+
+  if (!hasInternalToken) {
+    return <Navigate to="/admin/login" replace />
+  }
+
+  if (user && !user.mustChangePassword) {
+    return <Navigate to="/admin/dashboard" replace />
+  }
+
+  return <>{children}</>
+}
+
 function App() {
   return (
     <Routes>
@@ -185,6 +234,21 @@ function App() {
         path="/account/orders/:orderId"
         element={<OrderDetailsPage />}
       />
+
+      {/* MOVO Internal Authentication */}
+        <Route
+          path="/admin/login"
+          element={<InternalLoginPage />}
+        />
+
+        <Route
+          path="/admin/change-password"
+          element={
+            <InternalPasswordChangeRoute>
+              <InternalChangePasswordPage />
+            </InternalPasswordChangeRoute>
+          }
+        />
 
       {/* Admin */}
       <Route
@@ -251,6 +315,16 @@ function App() {
           <AdminRoute>
             <AdminLayout>
               <DeliveryCoveragePage />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/delivery-settings"
+        element={
+          <AdminRoute>
+            <AdminLayout>
+              <DeliverySettingsPage />
             </AdminLayout>
           </AdminRoute>
         }

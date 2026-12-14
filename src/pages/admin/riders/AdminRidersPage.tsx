@@ -107,7 +107,9 @@ const offlineRiders = riders.filter(
     try {
       const response = await apiRequest<RidersResponse>(
         '/admin/riders',
-        )
+        {},
+        'internal',
+      )
 
       setRiders(response.data.riders)
     } catch (err) {
@@ -133,8 +135,9 @@ const offlineRiders = riders.filter(
     const results = await Promise.allSettled(
       riders.map(async (rider) => {
         const blob = await apiRequestBlob(
-          `/admin/riders/applications/${rider.id}/documents/selfiePhoto`,
-        )
+        `/admin/riders/applications/${rider.id}/documents/selfiePhoto`,
+        'internal',
+      )
 
         return {
           riderId: rider.id,
@@ -196,7 +199,7 @@ const offlineRiders = riders.filter(
     setSuccess('')
 
     try {
-      const response = await apiRequest<CreateRiderResponse>(
+     const response = await apiRequest<CreateRiderResponse>(
         '/admin/riders',
         {
           method: 'POST',
@@ -207,6 +210,7 @@ const offlineRiders = riders.filter(
             plateNumber: form.plateNumber.trim(),
           }),
         },
+        'internal',
       )
 
       setSuccess(
@@ -237,7 +241,7 @@ return (
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold tracking-wider text-orange-600">
-              MOVO GO
+              MOVO
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">

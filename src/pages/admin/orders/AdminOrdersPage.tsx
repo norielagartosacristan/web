@@ -190,9 +190,11 @@ function AdminOrdersPage() {
       if (search) params.set('search', search)
       if (status !== 'ALL') params.set('status', status)
 
-      const response = await apiRequest<AdminOrdersResponse>(
-        `/admin/orders?${params.toString()}`
-      )
+    const response = await apiRequest<AdminOrdersResponse>(
+      `/admin/orders?${params.toString()}`,
+      {},
+      'internal',
+    )
 
       setOrders(response.data.orders)
       setTotalPages(response.data.pagination.totalPages)
