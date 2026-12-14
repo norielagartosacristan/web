@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, SlidersHorizontal, Loader2 } from 'lucide-react'
 import ProductCard, { type Product } from '../ui/ProductCard'
 import { apiRequest, getAssetUrl } from '../../services/api'
-
+import { useAuth } from '../../context/auth/AuthContext'
 interface ApiProduct {
   id: string
   storeId: string
@@ -24,56 +24,104 @@ interface ProductsResponse {
   }
 }
 
+interface CustomerAddress {
+  id: string
+  isDefault: boolean
+}
+
+interface AddressesResponse {
+  success: boolean
+  data: {
+    addresses: CustomerAddress[]
+  }
+}
+
 function FeaturedProducts() {
+  const { user, loading: authLoading } = useAuth()
+
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
+  
+useEffect(() => {
+  if (authLoading) return
 
-    async function loadProducts() {
-      try {
-        setLoading(true)
-        setError('')
+  let cancelled = false
 
-        const response = await apiRequest<ProductsResponse>('/products')
+  async function loadProducts() {
+    try {
+      setLoading(true)
+      setError('')
+      setProducts([])
+
+      let endpoint = '/products'
+
+      if (user) {
+        if (user.role !== 'CUSTOMER') {
+          setError('Product browsing is available for customers.')
+          return
+        }
+
+        const addressResponse =
+          await apiRequest<AddressesResponse>('/addresses')
 
         if (cancelled) return
 
-        const mappedProducts: Product[] = response.data.products.map(
-          (product) => ({
-            id: product.id,
-            name: product.name,
-            storeName: product.storeName,
-            category: product.category,
-            price: Number(product.price),
-            image: getAssetUrl(product.image),
-          }),
-        )
+        const addresses = addressResponse.data.addresses || []
 
-        setProducts(mappedProducts)
-      } catch (err) {
-        if (!cancelled) {
+        const selectedAddress =
+          addresses.find((address) => address.isDefault) ||
+          addresses[0]
+
+        if (!selectedAddress) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load products.',
+            'Please add a delivery address to view available products.',
           )
+          return
         }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+
+        endpoint =
+          `/products?addressId=${encodeURIComponent(selectedAddress.id)}`
+      }
+
+      const response =
+        await apiRequest<ProductsResponse>(endpoint)
+
+      if (cancelled) return
+
+      const mappedProducts: Product[] =
+        response.data.products.map((product) => ({
+          id: product.id,
+          name: product.name,
+          storeName: product.storeName,
+          category: product.category,
+          price: Number(product.price),
+          image: getAssetUrl(product.image),
+        }))
+
+      setProducts(mappedProducts)
+    } catch (err) {
+      if (!cancelled) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load products.',
+        )
+      }
+    } finally {
+      if (!cancelled) {
+        setLoading(false)
       }
     }
+  }
 
-    void loadProducts()
+  void loadProducts()
 
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  return () => {
+    cancelled = true
+  }
+}, [user, authLoading])
 
   return (
     <section id="products" className="bg-white py-20">

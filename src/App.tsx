@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 
 import Navbar from './components/layout/Navbar'
+import Footer from './components/layout/Footer'
 import AdminLayout from './components/admin/AdminLayout'
 
 import HeroSection from './components/home/HeroSection'
@@ -51,6 +52,9 @@ import MerchantLoginPage from './pages/auth/MerchantLoginPage'
 
 import StaffWorkspacePage from './pages/staff/StaffWorkspacePage'
 import { useAuth } from './context/auth/AuthContext'
+import PrivacyPolicy from './pages/PrivacyPolicy'
+import UnderConstruction from './pages/UnderConstruction'
+
 
 function HomePage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -69,6 +73,8 @@ function HomePage() {
           <FeaturedProducts />
         </>
       )}
+
+      <Footer />
     </>
   )
 }
@@ -154,6 +160,8 @@ function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/stores" element={<StoresPage />} />
       <Route path="/stores/:slug" element={<StoreDetailsPage />} />
+      <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="*" element={<UnderConstruction />} />
 
       <Route path="/login" element={<LoginPage />} />
       <Route

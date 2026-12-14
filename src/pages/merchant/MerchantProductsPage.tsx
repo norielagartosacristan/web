@@ -25,6 +25,7 @@ import {
   Power,
 } from 'lucide-react'
 import { apiRequest, getAssetUrl } from '../../services/api'
+import { useToast } from '../../components/ui/ToastProvider'
 
 interface ProductCategory {
   id: string
@@ -177,7 +178,7 @@ const [categoryFilter, setCategoryFilter] = useState('ALL')
   const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false)
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
 const [imagePreview, setImagePreview] = useState('')
-
+const { toast } = useToast()
 const imageInputRef = useRef<HTMLInputElement>(null)
 
 useEffect(() => {
@@ -367,7 +368,7 @@ useEffect(() => {
   const barcode = form.barcode.trim()
 
   if (!barcode) {
-    setError('Please enter or scan a barcode first.')
+    toast.warning('Please enter or scan a barcode first.')
     return
   }
 
@@ -396,13 +397,23 @@ useEffect(() => {
       image: product.image || current.image,
     }))
 
-    setSuccess(`Product found via ${product.source}. Please review the details.`)
+    toast.success(
+      `Product found via ${product.source}. Please review the details.`
+    )
   } catch (err) {
-    setError(
+    const message =
       err instanceof Error
         ? err.message
         : 'Unable to find product using this barcode.'
-    )
+
+    if (message.toLowerCase().includes('not found')) {
+      toast.warning(message, 'Product Not Found')
+    } else {
+      toast.error(message, 'Barcode Lookup Failed')
+    }
+
+    setError('')
+    setModalOpen(false)
   } finally {
     setBarcodeLookupLoading(false)
   }
@@ -954,32 +965,32 @@ const payload = {
               </FormField>
 
               <FormField label="Product Category (Optional)">
-  <select
-    value={form.categoryId}
-    onChange={(e) =>
-      setForm((current) => ({
-        ...current,
-        categoryId: e.target.value,
-      }))
-    }
-    className={inputClass}
-    disabled={loadingCategories}
-  >
-    <option value="">Uncategorized</option>
+              <select
+                value={form.categoryId}
+                onChange={(e) =>
+                  setForm((current) => ({
+                    ...current,
+                    categoryId: e.target.value,
+                  }))
+                }
+                className={inputClass}
+                disabled={loadingCategories}
+              >
+                <option value="">Uncategorized</option>
 
-    {categories.map((category) => (
-      <option key={category.id} value={category.id}>
-        {category.name}
-      </option>
-    ))}
-  </select>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
 
-  <p className="mt-1 text-xs text-gray-500">
-    {loadingCategories
-      ? 'Loading categories...'
-      : 'Select a category for this product.'}
-  </p>
-</FormField>
+              <p className="mt-1 text-xs text-gray-500">
+                {loadingCategories
+                  ? 'Loading categories...'
+                  : 'Select a category for this product.'}
+              </p>
+            </FormField>
 
               <FormField label="Description">
                 <textarea

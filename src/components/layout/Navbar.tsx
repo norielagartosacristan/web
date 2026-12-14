@@ -61,8 +61,7 @@ const accountLabel =
 
           {/* Logo */}
           <Link to="/" className="text-2xl font-extrabold tracking-tight">
-            <span className="text-blue-700">Bayan</span>
-            <span className="text-green-500">Drop</span>
+            <span className="text-blue-700">MOVO</span>
             <span className="ml-1 text-xs text-gray-400">®</span>
           </Link>
 
