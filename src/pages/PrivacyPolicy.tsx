@@ -31,7 +31,7 @@ function PrivacyPolicy() {
           </h1>
 
           <p className="mt-4 max-w-2xl leading-7 text-blue-100/80">
-            Learn how BayanDrop collects, uses, protects, and manages
+            Learn how MOVO collects, uses, protects, and manages
             your personal information when you use our platform.
           </p>
 
@@ -45,7 +45,7 @@ function PrivacyPolicy() {
         <article className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
 
           <p className="leading-8 text-slate-600">
-            BayanDrop ("we," "our," or "us") respects your privacy
+            MOVO ("we," "our," or "us") respects your privacy
             and is committed to protecting your personal information.
             This Privacy Policy explains how we collect, use, store,
             process, and share personal information when you access
@@ -144,7 +144,7 @@ function PrivacyPolicy() {
           </PolicySection>
 
           <PolicySection title="4. Sharing and Disclosure of Information">
-            <p>BayanDrop does not sell personal information to third parties. We may share necessary information with:</p>
+            <p>MOVO does not sell personal information to third parties. We may share necessary information with:</p>
             <PolicyList items={[
               'Participating merchants – to prepare and fulfill customer orders.',
               'Assigned riders – to complete deliveries.',
@@ -176,12 +176,12 @@ function PrivacyPolicy() {
 
           <PolicySection title="6. Payment Information">
             <p>
-              During the initial phase of BayanDrop, the available payment
+              During the initial phase of MOVO, the available payment
               method is Cash on Delivery (COD). Customers pay the applicable
               amount upon delivery.
             </p>
             <p>
-              BayanDrop does not require customers to submit online payment
+              MOVO does not require customers to submit online payment
               card details for COD transactions. If additional payment
               methods are introduced, this policy will be updated as needed.
             </p>
@@ -206,7 +206,7 @@ function PrivacyPolicy() {
 
           <PolicySection title="8. Data Security">
             <p>
-              BayanDrop takes reasonable and appropriate organizational,
+              MOVO takes reasonable and appropriate organizational,
               physical, and technical measures designed to protect personal
               information against unauthorized access, disclosure,
               alteration, loss, misuse, and destruction.
@@ -243,7 +243,7 @@ function PrivacyPolicy() {
 
           <PolicySection title="10. Cookies and Similar Technologies">
             <p>
-              BayanDrop may use cookies or similar technologies where
+              MOVO may use cookies or similar technologies where
               implemented to support website functionality, maintain
               sessions, improve user experience, and understand website usage.
             </p>
@@ -255,7 +255,7 @@ function PrivacyPolicy() {
 
           <PolicySection title="11. Children's Privacy">
             <p>
-              BayanDrop is not intended to be used independently by
+              MOVO is not intended to be used independently by
               children who are not legally able to enter into the
               applicable transactions.
             </p>
@@ -312,7 +312,7 @@ function PrivacyPolicy() {
 
           <div className="mt-12 border-t border-slate-200 pt-8 text-center">
             <p className="font-extrabold text-[#102A4C]">
-              BayanDrop
+              MOVO
             </p>
             <p className="mt-2 text-sm text-slate-500">
               Your Town. Your Favorites. Delivered.

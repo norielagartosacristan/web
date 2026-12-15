@@ -93,7 +93,7 @@ function StoresPage() {
 
             <div>
               <p className="text-sm font-bold uppercase tracking-widest text-green-600">
-                BayanDrop Marketplace
+                Movo Marketplace
               </p>
               <h1 className="text-3xl font-extrabold text-slate-900 md:text-4xl">
                 Local Stores
