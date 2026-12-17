@@ -1,4 +1,4 @@
-
+﻿
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -145,6 +145,11 @@ const navigation = [
   {
   label: 'SYSTEM',
   items: [
+    {
+      name: 'Email Configuration',
+      path: '/admin/email-settings',
+      icon: Settings,
+    },
     {
       name: 'Email Logs',
       path: '/admin/email-logs',

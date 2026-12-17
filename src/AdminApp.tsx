@@ -21,6 +21,7 @@ import AdminOrdersPage from './pages/admin/orders/AdminOrdersPage'
 import AdminRidersPage from './pages/admin/riders/AdminRidersPage'
 import AdminStoresPage from './pages/admin/stores/AdminStoresPage'
 import EmailLogsPage from './pages/admin/email-logs/EmailLogsPage'
+import EmailSettingsPage from './pages/admin/email-settings/EmailSettingsPage'
 import ProductCategoriesPage from './pages/admin/product-categories/ProductCategoriesPage'
 import RegisteredCustomersPage from './pages/admin/customers/RegisteredCustomersPage'
 
@@ -146,6 +147,14 @@ export default function AdminApp() {
                 </AdminPage>
             }
             />
+            <Route
+                path="/admin/email-settings"
+                element={
+                    <AdminPage>
+                    <EmailSettingsPage />
+                    </AdminPage>
+                }
+                />
 
       <Route path="*" element={<Navigate to="/admin/login" replace />} />
     </Routes>
