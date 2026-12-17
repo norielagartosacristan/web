@@ -20,6 +20,8 @@ import AdminMerchantsPage from './pages/admin/merchants/AdminMerchantsPage'
 import AdminOrdersPage from './pages/admin/orders/AdminOrdersPage'
 import AdminRidersPage from './pages/admin/riders/AdminRidersPage'
 import AdminStoresPage from './pages/admin/stores/AdminStoresPage'
+import EmailLogsPage from './pages/admin/email-logs/EmailLogsPage'
+import RegisteredCustomersPage from './pages/admin/customers/RegisteredCustomersPage'
 
 import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
 
@@ -123,9 +125,25 @@ export default function AdminApp() {
       <Route path="/admin/vehicle-types" element={<AdminPage><VehicleTypesPage /></AdminPage>} />
       <Route path="/admin/delivery-service-types" element={<AdminPage><DeliveryServiceTypesPage /></AdminPage>} />
       <Route path="/admin/merchants" element={<AdminPage><AdminMerchantsPage /></AdminPage>} />
+      <Route
+        path="/admin/customers"
+        element={
+            <AdminPage>
+            <RegisteredCustomersPage />
+            </AdminPage>
+        }
+        />
       <Route path="/admin/orders" element={<AdminPage><AdminOrdersPage /></AdminPage>} />
       <Route path="/admin/riders" element={<AdminPage><AdminRidersPage /></AdminPage>} />
       <Route path="/admin/stores" element={<AdminPage><AdminStoresPage /></AdminPage>} />
+      <Route
+            path="/admin/email-logs"
+            element={
+                <AdminPage>
+                <EmailLogsPage />
+                </AdminPage>
+            }
+            />
 
       <Route path="*" element={<Navigate to="/admin/login" replace />} />
     </Routes>

@@ -21,6 +21,7 @@ import {
   Building2,
   Truck,
   Settings,
+  Mail,
 } from 'lucide-react'
 import { useInternalAuth } from '../../context/internal-auth/InternalAuthContext'
 
@@ -62,6 +63,11 @@ const navigation = [
         name: 'Stores',
         path: '/admin/stores',
         icon: Store,
+      },
+      {
+        name: 'Customers',
+        path: '/admin/customers',
+        icon: Users,
       },
       {
         name: 'Merchants',
@@ -130,6 +136,16 @@ const navigation = [
       },
     ],
   },
+  {
+  label: 'SYSTEM',
+  items: [
+    {
+      name: 'Email Logs',
+      path: '/admin/email-logs',
+      icon: Mail,
+    },
+  ],
+},
 ]
 
 export default function AdminLayout({
