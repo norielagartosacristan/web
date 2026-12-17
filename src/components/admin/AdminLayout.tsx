@@ -21,6 +21,7 @@ import {
   Building2,
   Truck,
   Settings,
+  FolderOpen,
   Mail,
 } from 'lucide-react'
 import { useInternalAuth } from '../../context/internal-auth/InternalAuthContext'
@@ -63,6 +64,11 @@ const navigation = [
         name: 'Stores',
         path: '/admin/stores',
         icon: Store,
+      },
+      {
+        name: 'Product Categories',
+        path: '/admin/product-categories',
+        icon: FolderOpen,
       },
       {
         name: 'Customers',
@@ -393,7 +399,7 @@ export default function AdminLayout({
         {/* Footer */}
         <footer className="border-t border-slate-200/80 px-6 py-5 text-center text-[11px] text-slate-400">
           MOVO GO Administration Console
-          <span className="mx-2">·</span>
+          <span className="mx-2">Â·</span>
           Ragay, Camarines Sur
         </footer>
       </div>

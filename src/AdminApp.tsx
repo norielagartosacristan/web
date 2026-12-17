@@ -21,6 +21,7 @@ import AdminOrdersPage from './pages/admin/orders/AdminOrdersPage'
 import AdminRidersPage from './pages/admin/riders/AdminRidersPage'
 import AdminStoresPage from './pages/admin/stores/AdminStoresPage'
 import EmailLogsPage from './pages/admin/email-logs/EmailLogsPage'
+import ProductCategoriesPage from './pages/admin/product-categories/ProductCategoriesPage'
 import RegisteredCustomersPage from './pages/admin/customers/RegisteredCustomersPage'
 
 import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
@@ -136,6 +137,7 @@ export default function AdminApp() {
       <Route path="/admin/orders" element={<AdminPage><AdminOrdersPage /></AdminPage>} />
       <Route path="/admin/riders" element={<AdminPage><AdminRidersPage /></AdminPage>} />
       <Route path="/admin/stores" element={<AdminPage><AdminStoresPage /></AdminPage>} />
+      <Route path="/admin/product-categories" element={<AdminPage><ProductCategoriesPage /></AdminPage>} />
       <Route
             path="/admin/email-logs"
             element={
