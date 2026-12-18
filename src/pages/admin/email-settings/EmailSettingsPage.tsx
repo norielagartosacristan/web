@@ -43,10 +43,14 @@ interface EmailProviderAccount {
 }
 
 interface EmailRoute {
-  id: string
+  id: string | null
   emailType: string
+  label?: string
+  description?: string
   providerAccountId: string
   isActive: boolean
+  configured?: boolean
+  registered?: boolean
   providerAccount: {
     id: string
     name: string
@@ -57,7 +61,7 @@ interface EmailRoute {
     secure?: boolean
     isActive: boolean
     isDefault?: boolean
-  }
+  } | null
 }
 
 interface ApiResponse<T> {
@@ -511,7 +515,13 @@ export default function EmailSettingsPage() {
     setRouteDrafts((current) =>
       current.map((route) =>
         route.emailType === emailType
-          ? { ...route, ...changes }
+          ? {
+              ...route,
+              ...changes,
+              isActive: changes.providerAccountId === ''
+                ? false
+                : changes.isActive ?? route.isActive,
+            }
           : route,
       ),
     )
@@ -522,12 +532,24 @@ export default function EmailSettingsPage() {
   async function saveRoutes() {
     if (!canManage) return
 
-    if (routeDrafts.length > 50) {
+     // Only submit registered routes with an assigned SMTP account.
+    const routesToSave = routeDrafts.filter(
+      (route) =>
+        route.registered === true &&
+        route.providerAccountId.trim() !== '',
+    )
+
+    if (routesToSave.length === 0) {
+      toast.error('Please assign an SMTP account to at least one registered email route.')
+      return
+    }
+
+    if (routesToSave.length > 50) {
       toast.error('A maximum of 50 email routes is allowed.')
       return
     }
 
-    const invalidRoute = routeDrafts.find((route) => {
+    const invalidRoute = routesToSave.find((route) => {
       const account = accounts.find(
         (item) => item.id === route.providerAccountId,
       )
@@ -549,7 +571,7 @@ export default function EmailSettingsPage() {
 
     const duplicateTypes = new Set<string>()
 
-    for (const route of routeDrafts) {
+    for (const route of routesToSave) {
       if (duplicateTypes.has(route.emailType)) {
         toast.error(`Duplicate email route: ${route.emailType}`)
         return
@@ -561,12 +583,12 @@ export default function EmailSettingsPage() {
     try {
       setSaving(true)
 
-      const response = await apiRequest<ApiResponse<EmailRoute[]>>(
+      await apiRequest<ApiResponse<EmailRoute[]>>(
         '/admin/email-settings/routes',
         {
           method: 'PUT',
           body: JSON.stringify({
-            routes: routeDrafts.map((route) => ({
+            routes: routesToSave.map((route) => ({
               emailType: route.emailType,
               providerAccountId: route.providerAccountId,
               isActive: route.isActive,
@@ -576,13 +598,17 @@ export default function EmailSettingsPage() {
         'internal',
       )
 
-      setRoutes(response.data)
-      setRouteDrafts(response.data)
+      const refreshedRoutes = await apiRequest<ApiResponse<EmailRoute[]>>(
+        '/admin/email-settings/routes',
+        {},
+        'internal',
+      )
+
+      setRoutes(refreshedRoutes.data)
+      setRouteDrafts(refreshedRoutes.data)
       setRoutesDirty(false)
 
-      toast.success(
-        response.message || 'Email routing configuration saved.',
-      )
+      toast.success('Email routing configuration saved.')
     } catch (error) {
       toast.error(
         getErrorMessage(error, 'Unable to save email routing configuration.'),
@@ -591,6 +617,7 @@ export default function EmailSettingsPage() {
       setSaving(false)
     }
   }
+
 
   function resetRouteChanges() {
     setRouteDrafts(routes)
@@ -1064,12 +1091,13 @@ export default function EmailSettingsPage() {
 
                           return (
                             <tr
-                              key={route.id}
-                              className="transition hover:bg-gray-50/70"
-                            >
+                                key={route.emailType}
+                                className="transition hover:bg-gray-50/70"
+                              >
                               <td className="px-5 py-4">
                                 <p className="font-semibold text-gray-900">
-                                  {EMAIL_TYPE_LABELS[route.emailType] ||
+                                 {route.label ||
+                                    EMAIL_TYPE_LABELS[route.emailType] ||
                                     route.emailType.replace(/_/g, ' ')}
                                 </p>
                                 <p className="mt-1 text-xs text-gray-400">
@@ -1080,67 +1108,81 @@ export default function EmailSettingsPage() {
                               <td className="px-5 py-4">
                                 {canManage ? (
                                   <select
-                                    value={route.providerAccountId}
-                                    onChange={(event) =>
-                                      updateRoute(route.emailType, {
-                                        providerAccountId: event.target.value,
-                                      })
-                                    }
-                                    disabled={activeAccounts.length === 0}
-                                    className="w-full max-w-xs rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500 disabled:bg-gray-100"
-                                  >
-                                    {accounts
-                                      .filter(
-                                        (account) =>
-                                          account.isActive ||
-                                          account.id === route.providerAccountId,
-                                      )
-                                      .map((account) => (
-                                        <option
-                                          key={account.id}
-                                          value={account.id}
-                                          disabled={!account.isActive}
-                                        >
-                                          {account.name}
-                                          {!account.isActive
-                                            ? ' (Inactive)'
-                                            : ''}
-                                        </option>
-                                      ))}
-                                  </select>
+                                  value={route.providerAccountId}
+                                  onChange={(event) =>
+                                    updateRoute(route.emailType, {
+                                      providerAccountId: event.target.value,
+                                    })
+                                  }
+                                  disabled={activeAccounts.length === 0}
+                                  className="w-full max-w-xs rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500 disabled:bg-gray-100"
+                                >
+                                  <option value="">Select SMTP account</option>
+
+                                  {accounts
+                                    .filter(
+                                      (account) =>
+                                        account.isActive ||
+                                        account.id === route.providerAccountId,
+                                    )
+                                    .map((account) => (
+                                      <option
+                                        key={account.id}
+                                        value={account.id}
+                                        disabled={!account.isActive}
+                                      >
+                                        {account.name}
+                                        {!account.isActive ? ' (Inactive)' : ''}
+                                      </option>
+                                    ))}
+                                </select>
                                 ) : (
                                   <p className="font-medium text-gray-800">
-                                    {selectedAccount?.name ||
-                                      route.providerAccount.name ||
-                                      'Unknown account'}
+                                   {selectedAccount?.name ||
+                                      route.providerAccount?.name ||
+                                      'Not configured'}
                                   </p>
                                 )}
                               </td>
 
                               <td className="px-5 py-4">
-                                <p className="font-medium text-gray-800">
-                                  {selectedAccount?.fromEmail ||
-                                    route.providerAccount.fromEmail}
-                                </p>
-                                <p className="mt-1 text-xs text-gray-500">
-                                  {selectedAccount?.smtpHost ||
-                                    route.providerAccount.smtpHost ||
-                                    ''}
-                                </p>
+                                {selectedAccount || route.providerAccount ? (
+                                  <>
+                                    <p className="font-medium text-gray-800">
+                                      {selectedAccount?.fromEmail ||
+                                        route.providerAccount?.fromEmail ||
+                                        'Not configured'}
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                      {selectedAccount?.smtpHost ||
+                                        route.providerAccount?.smtpHost ||
+                                        ''}
+                                    </p>
+                                  </>
+                                ) : (
+                                  <span className="text-sm text-gray-400">
+                                    Not configured
+                                  </span>
+                                )}
                               </td>
 
                               <td className="px-5 py-4">
-                                {canManage ? (
+                                {!route.providerAccountId ? (
+                                  <span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700">
+                                    Not Configured
+                                  </span>
+                                ) : canManage ? (
                                   <label className="inline-flex cursor-pointer items-center gap-3">
                                     <input
                                       type="checkbox"
                                       checked={route.isActive}
+                                      disabled={!selectedAccount?.isActive}
                                       onChange={(event) =>
                                         updateRoute(route.emailType, {
                                           isActive: event.target.checked,
                                         })
                                       }
-                                      className="h-4 w-4 rounded border-gray-300 accent-orange-500"
+                                      className="h-4 w-4 rounded border-gray-300 accent-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
                                     />
                                     <span
                                       className={`text-xs font-semibold ${
@@ -1152,16 +1194,14 @@ export default function EmailSettingsPage() {
                                       {route.isActive ? 'Active' : 'Inactive'}
                                     </span>
                                   </label>
+                                ) : route.isActive ? (
+                                  <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                                    Active
+                                  </span>
                                 ) : (
-                                  route.isActive ? (
-                                    <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
-                                      Active
-                                    </span>
-                                  ) : (
-                                    <span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-600">
-                                      Inactive
-                                    </span>
-                                  )
+                                  <span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-600">
+                                    Inactive
+                                  </span>
                                 )}
                               </td>
                             </tr>
