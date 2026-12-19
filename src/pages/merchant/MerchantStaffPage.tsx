@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Users,
   Store,
@@ -8,215 +7,214 @@ import {
   AlertCircle,
   Plus,
   X,
-  Copy,
-  Check,
-  KeyRound,
-} from 'lucide-react'
-import { apiRequest } from '../../services/api'
-import { useToast } from '../../components/ui/ToastProvider'
+  Send,
+} from "lucide-react";
+import { apiRequest } from "../../services/api";
+import { useToast } from "../../components/ui/ToastProvider";
 
 const permissionGroups = [
   {
-    title: 'Orders',
+    title: "Orders",
     permissions: [
-      { key: 'ORDERS_VIEW', label: 'View orders' },
-      { key: 'ORDERS_ACCEPT', label: 'Accept orders' },
-      { key: 'ORDERS_REJECT', label: 'Reject pending orders' },
-      { key: 'ORDERS_UPDATE_STATUS', label: 'Update order status' },
-      { key: 'ORDERS_CANCEL', label: 'Cancel orders' },
+      { key: "ORDERS_VIEW", label: "View orders" },
+      { key: "ORDERS_ACCEPT", label: "Accept orders" },
+      { key: "ORDERS_REJECT", label: "Reject pending orders" },
+      { key: "ORDERS_UPDATE_STATUS", label: "Update order status" },
+      { key: "ORDERS_CANCEL", label: "Cancel orders" },
     ],
   },
   {
-    title: 'Products',
+    title: "Products",
     permissions: [
-      { key: 'PRODUCTS_VIEW', label: 'View products' },
-      { key: 'PRODUCTS_CREATE', label: 'Create products' },
-      { key: 'PRODUCTS_UPDATE', label: 'Update products' },
-      { key: 'PRODUCTS_DELETE', label: 'Delete products' },
+      { key: "PRODUCTS_VIEW", label: "View products" },
+      { key: "PRODUCTS_CREATE", label: "Create products" },
+      { key: "PRODUCTS_UPDATE", label: "Update products" },
+      { key: "PRODUCTS_DELETE", label: "Delete products" },
     ],
   },
   {
-    title: 'Inventory',
+    title: "Inventory",
     permissions: [
-      { key: 'INVENTORY_VIEW', label: 'View inventory' },
-      { key: 'INVENTORY_MANAGE', label: 'Manage inventory' },
+      { key: "INVENTORY_VIEW", label: "View inventory" },
+      { key: "INVENTORY_MANAGE", label: "Manage inventory" },
     ],
   },
   {
-    title: 'Reports',
-    permissions: [
-      { key: 'REPORTS_VIEW', label: 'View reports' },
-    ],
+    title: "Reports",
+    permissions: [{ key: "REPORTS_VIEW", label: "View reports" }],
   },
-] as const
+] as const;
 
 type PermissionKey =
-  (typeof permissionGroups)[number]['permissions'][number]['key']
+  (typeof permissionGroups)[number]["permissions"][number]["key"];
 
-type AccountType = 'NEW' | 'EXISTING'
+type AccountType = "NEW" | "EXISTING";
 
 interface MerchantStore {
-  id: string
-  name: string
-  address: string
-  status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+  id: string;
+  name: string;
+  address: string;
+  status: "PENDING" | "ACTIVE" | "INACTIVE" | "SUSPENDED";
 }
 
 interface StoresResponse {
-  success: boolean
+  success: boolean;
   data: {
-    stores: MerchantStore[]
-  }
+    stores: MerchantStore[];
+  };
 }
 
 interface StaffMember {
-  id: string
-  userId: string
-  storeId: string
-  status: 'ACTIVE' | 'INACTIVE'
+  id: string;
+  userId: string;
+  storeId: string;
+  status: string;
   user: {
-    id: string
-    firstName: string
-    lastName: string
-    phone: string
-    email: string | null
-    role: string
-    status: string
-  }
-  permissions: {
-    permission: string
-  }[]
-  createdAt: string
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string | null;
+    status: string;
+  };
+  permissions: string[];
+
+  invitations?: {
+    sentAt: string | null;
+    expiresAt: string;
+    acceptedAt: string | null;
+    revokedAt: string | null;
+  }[];
+
+  createdAt: string;
 }
 
 interface StaffResponse {
-  success: boolean
+  success: boolean;
   data: {
-    staff: StaffMember[]
-    total: number
-  }
+    staff: StaffMember[];
+    total: number;
+  };
 }
 
 interface CreateStaffResponse {
-  success: boolean
-  message: string
+  success: boolean;
+  message: string;
   data: {
-    staff: StaffMember
-    accountType: AccountType
-    temporaryPassword: string | null
-    mustChangePassword: boolean
-  }
+    staff: StaffMember;
+    accountType: AccountType;
+    invitation: {
+      status: "SENT" | "FAILED";
+      expiresAt: string;
+    } | null;
+  };
 }
 
 const emptyForm = {
-  firstName: '',
-  lastName: '',
-  phone: '',
-  email: '',
-}
+  firstName: "",
+  lastName: "",
+  phone: "",
+  email: "",
+};
 
 export default function MerchantStaffPage() {
-  const { toast } = useToast()
+  const { toast } = useToast();
 
-  const [stores, setStores] = useState<MerchantStore[]>([])
-  const [selectedStoreId, setSelectedStoreId] = useState('')
-  const [staff, setStaff] = useState<StaffMember[]>([])
+  const [stores, setStores] = useState<MerchantStore[]>([]);
+  const [selectedStoreId, setSelectedStoreId] = useState("");
+  const [staff, setStaff] = useState<StaffMember[]>([]);
 
-  const [loadingStores, setLoadingStores] = useState(true)
-  const [loadingStaff, setLoadingStaff] = useState(false)
-  const [error, setError] = useState('')
+  const [loadingStores, setLoadingStores] = useState(true);
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [error, setError] = useState("");
 
-  const [addModalOpen, setAddModalOpen] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [accountType, setAccountType] = useState<AccountType>('NEW')
-  const [form, setForm] = useState(emptyForm)
-  const [selectedPermissions, setSelectedPermissions] = useState<PermissionKey[]>([])
-
-  const [temporaryPassword, setTemporaryPassword] = useState('')
-  const [passwordCopied, setPasswordCopied] = useState(false)
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [accountType, setAccountType] = useState<AccountType>("NEW");
+  const [form, setForm] = useState(emptyForm);
+  const [selectedPermissions, setSelectedPermissions] = useState<
+    PermissionKey[]
+  >([]);
+  const [resendingStaffId, setResendingStaffId] = useState<string | null>(null);
 
   const loadStores = useCallback(async () => {
-    setLoadingStores(true)
-    setError('')
+    setLoadingStores(true);
+    setError("");
 
     try {
-      const response = await apiRequest<StoresResponse>(
-        '/merchant/stores',
-      )
+      const response = await apiRequest<StoresResponse>("/merchant/stores");
 
       const activeStores = response.data.stores.filter(
-        (store) => store.status === 'ACTIVE',
-      )
+        (store) => store.status === "ACTIVE",
+      );
 
-      setStores(activeStores)
+      setStores(activeStores);
 
       setSelectedStoreId((current) => {
         if (activeStores.some((store) => store.id === current)) {
-          return current
+          return current;
         }
 
-        return activeStores[0]?.id ?? ''
-      })
+        return activeStores[0]?.id ?? "";
+      });
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Unable to load stores.'
+        err instanceof Error ? err.message : "Unable to load stores.";
 
-      setError(message)
-      toast.error(message)
+      setError(message);
+      toast.error(message);
     } finally {
-      setLoadingStores(false)
+      setLoadingStores(false);
     }
-  }, [toast])
+  }, [toast]);
 
-  const loadStaff = useCallback(async (storeId: string) => {
-    if (!storeId) {
-      setStaff([])
-      return
-    }
+  const loadStaff = useCallback(
+    async (storeId: string) => {
+      if (!storeId) {
+        setStaff([]);
+        return;
+      }
 
-    setLoadingStaff(true)
-    setError('')
+      setLoadingStaff(true);
+      setError("");
 
-    try {
-      const response = await apiRequest<StaffResponse>(
-        `/merchant/stores/${storeId}/staff`,
-      )
+      try {
+        const response = await apiRequest<StaffResponse>(
+          `/merchant/stores/${storeId}/staff`,
+        );
 
-      setStaff(
-        Array.isArray(response.data?.staff)
-          ? response.data.staff
-          : [],
-      )
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to load store staff.'
+        setStaff(
+          Array.isArray(response.data?.staff) ? response.data.staff : [],
+        );
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Unable to load store staff.";
 
-      setError(message)
-      toast.error(message)
-    } finally {
-      setLoadingStaff(false)
-    }
-  }, [toast])
+        setError(message);
+        toast.error(message);
+      } finally {
+        setLoadingStaff(false);
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
-    void loadStores()
-  }, [loadStores])
+    void loadStores();
+  }, [loadStores]);
 
   useEffect(() => {
-    void loadStaff(selectedStoreId)
-  }, [selectedStoreId, loadStaff])
+    void loadStaff(selectedStoreId);
+  }, [selectedStoreId, loadStaff]);
 
-  const selectedStore = stores.find(
-    (store) => store.id === selectedStoreId,
-  )
+  const selectedStore = stores.find((store) => store.id === selectedStoreId);
 
   function closeAddModal() {
-    if (submitting) return
+    if (submitting) return;
 
-    setAddModalOpen(false)
-    setForm(emptyForm)
-    setSelectedPermissions([])
-    setAccountType('NEW')
+    setAddModalOpen(false);
+    setForm(emptyForm);
+    setSelectedPermissions([]);
+    setAccountType("NEW");
   }
 
   function togglePermission(permission: PermissionKey) {
@@ -224,29 +222,24 @@ export default function MerchantStaffPage() {
       current.includes(permission)
         ? current.filter((item) => item !== permission)
         : [...current, permission],
-    )
+    );
   }
 
   async function handleCreateStaff(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
 
     if (!selectedStoreId) {
-      toast.warning('Please select an active store first.')
-      return
+      toast.warning("Please select an active store first.");
+      return;
     }
 
-    if (selectedPermissions.length === 0) {
-      toast.warning('Please select at least one permission.')
-      return
-    }
-
-    setSubmitting(true)
+    setSubmitting(true);
 
     try {
       const payload =
-        accountType === 'NEW'
+        accountType === "NEW"
           ? {
-              accountType: 'NEW' as const,
+              accountType: "NEW" as const,
               firstName: form.firstName.trim(),
               lastName: form.lastName.trim(),
               phone: form.phone.trim(),
@@ -254,57 +247,72 @@ export default function MerchantStaffPage() {
               permissions: selectedPermissions,
             }
           : {
-              accountType: 'EXISTING' as const,
+              accountType: "EXISTING" as const,
               phone: form.phone.trim(),
               permissions: selectedPermissions,
-            }
+            };
 
       const response = await apiRequest<CreateStaffResponse>(
         `/merchant/stores/${selectedStoreId}/staff`,
         {
-          method: 'POST',
+          method: "POST",
           body: JSON.stringify(payload),
         },
-      )
+      );
 
-      setAddModalOpen(false)
-      setForm(emptyForm)
-      setSelectedPermissions([])
-      setAccountType('NEW')
+      setAddModalOpen(false);
+      setForm(emptyForm);
+      setSelectedPermissions([]);
+      setAccountType("NEW");
 
-      await loadStaff(selectedStoreId)
+      await loadStaff(selectedStoreId);
 
-      if (
-        response.data.accountType === 'NEW' &&
-        response.data.temporaryPassword
-      ) {
-        setTemporaryPassword(response.data.temporaryPassword)
-        setPasswordCopied(false)
-      }
-
-      toast.success(response.message || 'Staff member added successfully.')
+      toast.success(response.message || "Staff member added successfully.");
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : 'Unable to add staff member.',
-      )
+        err instanceof Error ? err.message : "Unable to add staff member.",
+      );
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
-  async function copyTemporaryPassword() {
+  async function handleResendInvitation(member: StaffMember) {
+    if (!selectedStoreId) return;
+
+    setResendingStaffId(member.id);
+
     try {
-      await navigator.clipboard.writeText(temporaryPassword)
-      setPasswordCopied(true)
-      toast.success('Temporary password copied.')
-    } catch {
-      toast.error('Unable to copy password. Please copy it manually.')
-    }
-  }
+      const response = await apiRequest<{
+        success: boolean;
+        message: string;
+        data: {
+          status: "SENT" | "FAILED";
+          expiresAt: string;
+        };
+      }>(
+        `/merchant/stores/${selectedStoreId}/staff/${member.id}/invitation/resend`,
+        {
+          method: "POST",
+        },
+      );
 
-  function closePasswordModal() {
-    setTemporaryPassword('')
-    setPasswordCopied(false)
+      if (response.data.status === "SENT") {
+        toast.success("Invitation email sent successfully.");
+      } else {
+        toast.error("Unable to send invitation email. Please try again.");
+      }
+
+      await loadStaff(selectedStoreId);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Unable to resend staff invitation.",
+      );
+    } finally {
+      setResendingStaffId(null);
+    }
   }
 
   return (
@@ -327,17 +335,15 @@ export default function MerchantStaffPage() {
           <button
             type="button"
             onClick={() => {
-              void loadStores()
-              if (selectedStoreId) void loadStaff(selectedStoreId)
+              void loadStores();
+              if (selectedStoreId) void loadStaff(selectedStoreId);
             }}
             disabled={loadingStores || loadingStaff}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#102A4C] shadow-sm transition hover:bg-gray-50 disabled:opacity-50"
           >
             <RefreshCw
               size={16}
-              className={
-                loadingStores || loadingStaff ? 'animate-spin' : ''
-              }
+              className={loadingStores || loadingStaff ? "animate-spin" : ""}
             />
             Refresh
           </button>
@@ -442,6 +448,8 @@ export default function MerchantStaffPage() {
                   <th className="px-5 py-3 font-semibold">Phone</th>
                   <th className="px-5 py-3 font-semibold">Permissions</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 font-semibold">Invitation</th>
+                  <th className="px-5 py-3 font-semibold">Actions</th>
                 </tr>
               </thead>
 
@@ -453,7 +461,7 @@ export default function MerchantStaffPage() {
                         {member.user.firstName} {member.user.lastName}
                       </p>
                       <p className="mt-1 text-xs text-gray-400">
-                        {member.user.email || 'No email'}
+                        {member.user.email || "No email"}
                       </p>
                     </td>
 
@@ -468,13 +476,80 @@ export default function MerchantStaffPage() {
                     <td className="px-5 py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          member.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-gray-100 text-gray-600'
+                          member.status === "ACTIVE"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-gray-100 text-gray-600"
                         }`}
                       >
                         {member.status}
                       </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      {(() => {
+                        const invitation = member.invitations?.[0];
+
+                        if (invitation?.acceptedAt) {
+                          return (
+                            <span className="text-xs font-semibold text-emerald-700">
+                              Accepted
+                            </span>
+                          );
+                        }
+
+                        if (member.user.status === "ACTIVE") {
+                          return (
+                            <span className="text-xs font-semibold text-gray-500">
+                              Existing Account
+                            </span>
+                          );
+                        }
+
+                        if (invitation?.sentAt) {
+                          return (
+                            <span className="text-xs font-semibold text-blue-700">
+                              Invitation Sent
+                            </span>
+                          );
+                        }
+
+                        if (invitation?.revokedAt) {
+                          return (
+                            <span className="text-xs font-semibold text-gray-500">
+                              Revoked
+                            </span>
+                          );
+                        }
+
+                        return (
+                          <span className="text-xs font-semibold text-amber-700">
+                            Pending
+                          </span>
+                        );
+                      })()}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      {member.user.status === "INACTIVE" &&
+                        member.status === "ACTIVE" && (
+                          <button
+                            type="button"
+                            onClick={() => handleResendInvitation(member)}
+                            disabled={resendingStaffId === member.id}
+                            className="inline-flex items-center gap-2 rounded-lg border border-[#2878E5] px-3 py-2 text-xs font-semibold text-[#2878E5] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {resendingStaffId === member.id ? (
+                              <>
+                                <Loader2 size={14} className="animate-spin" />
+                                Sending...
+                              </>
+                            ) : (
+                              <>
+                                <Send size={14} />
+                                Resend Invitation
+                              </>
+                            )}
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))}
@@ -519,13 +594,13 @@ export default function MerchantStaffPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setAccountType('NEW')
-                        setForm(emptyForm)
+                        setAccountType("NEW");
+                        setForm(emptyForm);
                       }}
                       className={`rounded-xl border p-4 text-left transition ${
-                        accountType === 'NEW'
-                          ? 'border-[#2878E5] bg-blue-50 ring-2 ring-blue-100'
-                          : 'border-gray-200 hover:bg-gray-50'
+                        accountType === "NEW"
+                          ? "border-[#2878E5] bg-blue-50 ring-2 ring-blue-100"
+                          : "border-gray-200 hover:bg-gray-50"
                       }`}
                     >
                       <p className="text-sm font-bold text-[#102A4C]">
@@ -539,13 +614,13 @@ export default function MerchantStaffPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setAccountType('EXISTING')
-                        setForm(emptyForm)
+                        setAccountType("EXISTING");
+                        setForm(emptyForm);
                       }}
                       className={`rounded-xl border p-4 text-left transition ${
-                        accountType === 'EXISTING'
-                          ? 'border-[#2878E5] bg-blue-50 ring-2 ring-blue-100'
-                          : 'border-gray-200 hover:bg-gray-50'
+                        accountType === "EXISTING"
+                          ? "border-[#2878E5] bg-blue-50 ring-2 ring-blue-100"
+                          : "border-gray-200 hover:bg-gray-50"
                       }`}
                     >
                       <p className="text-sm font-bold text-[#102A4C]">
@@ -558,7 +633,7 @@ export default function MerchantStaffPage() {
                   </div>
                 </div>
 
-                {accountType === 'NEW' && (
+                {accountType === "NEW" && (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -602,10 +677,11 @@ export default function MerchantStaffPage() {
 
                     <div className="sm:col-span-2">
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                        Email Address <span className="text-gray-400">(Optional)</span>
+                        Email Address
                       </label>
                       <input
                         type="email"
+                        required
                         value={form.email}
                         onChange={(event) =>
                           setForm((current) => ({
@@ -622,9 +698,9 @@ export default function MerchantStaffPage() {
 
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    {accountType === 'NEW'
-                      ? 'Staff Phone Number'
-                      : 'Existing Customer Phone Number'}
+                    {accountType === "NEW"
+                      ? "Staff Phone Number"
+                      : "Existing Customer Phone Number"}
                   </label>
                   <input
                     type="tel"
@@ -642,9 +718,10 @@ export default function MerchantStaffPage() {
                     placeholder="09XXXXXXXXX"
                   />
 
-                  {accountType === 'EXISTING' && (
+                  {accountType === "EXISTING" && (
                     <p className="mt-2 text-xs text-gray-500">
-                      The customer's existing password and account details will not be changed.
+                      The customer's existing password and account details will
+                      not be changed.
                     </p>
                   )}
                 </div>
@@ -731,50 +808,6 @@ export default function MerchantStaffPage() {
           </div>
         </div>
       )}
-
-      {temporaryPassword && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#2878E5]">
-              <KeyRound size={24} />
-            </div>
-
-            <h2 className="text-lg font-bold text-[#102A4C]">
-              Staff Account Created
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              Save this temporary password and provide it securely to the staff member. It will not be displayed again after closing this window.
-            </p>
-
-            <div className="mt-5 rounded-xl border border-gray-200 bg-[#F8FAFD] p-4">
-              <p className="mb-2 text-xs font-semibold text-gray-500">
-                TEMPORARY PASSWORD
-              </p>
-              <p className="break-all font-mono text-base font-bold text-[#102A4C]">
-                {temporaryPassword}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void copyTemporaryPassword()}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#2878E5] px-4 py-3 text-sm font-semibold text-[#2878E5] hover:bg-blue-50"
-            >
-              {passwordCopied ? <Check size={17} /> : <Copy size={17} />}
-              {passwordCopied ? 'Copied' : 'Copy Temporary Password'}
-            </button>
-
-            <button
-              type="button"
-              onClick={closePasswordModal}
-              className="mt-3 w-full rounded-xl bg-[#102A4C] px-4 py-3 text-sm font-semibold text-white hover:bg-[#173b68]"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
     </div>
-  )
+  );
 }

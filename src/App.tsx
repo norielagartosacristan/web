@@ -58,6 +58,7 @@ import UnderConstruction from './pages/UnderConstruction'
 import InternalLoginPage from './pages/admin/InternalLoginPage'
 import InternalChangePasswordPage from './pages/admin/InternalChangePasswordPage'
 import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
+import StaffInvitationPage from './pages/auth/StaffInvitationPage'
 
 
 function HomePage() {
@@ -220,6 +221,10 @@ function App() {
             <ChangePasswordPage />
           </PasswordChangeRoute>
         }
+      />
+      <Route
+        path="/staff-invitation/:token"
+        element={<StaffInvitationPage />}
       />
       <Route path="/register" element={<RegisterPage />} />
       <Route
