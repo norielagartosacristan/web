@@ -165,15 +165,31 @@ export default function AdminLayout({
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useInternalAuth()
+  const visibleNavigation =
+  user && ['SUPER_ADMIN', 'MOVO_ADMIN'].includes(user.role)
+    ? [
+        ...navigation,
+        {
+          label: 'TEAM MANAGEMENT',
+          items: [
+            {
+              name: 'MOVO Employees',
+              path: '/admin/employees',
+              icon: Users,
+            },
+          ],
+        },
+      ]
+    : navigation
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  const currentPage =
-    navigation
-      .flatMap((group) => group.items)
-      .find((item) => location.pathname === item.path)?.name ||
-    'Admin Portal'
+ const currentPage =
+  visibleNavigation
+    .flatMap((group) => group.items)
+    .find((item) => location.pathname === item.path)?.name ||
+  'Admin Portal'
 
   function isActive(path: string) {
     return location.pathname === path
@@ -243,7 +259,7 @@ export default function AdminLayout({
 
         {/* Navigation */}
         <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-6">
-          {navigation.map((group) => (
+          {visibleNavigation.map((group) => (
             <div key={group.label}>
               {!sidebarCollapsed && (
                 <p className="mb-3 px-3 text-[10px] font-bold tracking-[0.15em] text-slate-500">

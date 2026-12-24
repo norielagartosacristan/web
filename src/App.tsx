@@ -54,6 +54,8 @@ import MerchantLoginPage from './pages/auth/MerchantLoginPage'
 import StaffWorkspacePage from './pages/staff/StaffWorkspacePage'
 import { useAuth } from './context/auth/AuthContext'
 import PrivacyPolicy from './pages/PrivacyPolicy'
+import DeleteAccountPage from './pages/DeleteAccountPage'
+import DeleteCustomerAccountPage from './pages/DeleteCustomerAccountPage'
 import UnderConstruction from './pages/UnderConstruction'
 import InternalLoginPage from './pages/admin/InternalLoginPage'
 import InternalChangePasswordPage from './pages/admin/InternalChangePasswordPage'
@@ -211,6 +213,15 @@ function App() {
       <Route path="/stores" element={<StoresPage />} />
       <Route path="/stores/:slug" element={<StoreDetailsPage />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route
+        path="/delete-account"
+        element={<DeleteAccountPage />}
+      />
+
+      <Route
+        path="/delete-customer-account"
+        element={<DeleteCustomerAccountPage />}
+      />
       <Route path="*" element={<UnderConstruction />} />
 
       <Route path="/login" element={<LoginPage />} />
