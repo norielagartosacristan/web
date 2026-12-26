@@ -55,72 +55,94 @@ import StaffInvitationPage from './pages/auth/StaffInvitationPage'
 function HomePage() {
   return (
     <main className="min-h-screen bg-white text-[#102A4C]">
-      {/* Navigation */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#102A4C]/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl">
-  <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
+     
+        {/* Navigation */}
+        <header className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
 
-    {/* Brand */}
-    <a href="#home" className="flex items-center gap-3">
-      <img
-        src="/images/movo-logo.png"
-        alt="MOVO Logo"
-        className="h-11 w-auto object-contain"
-      />
-    </a>
+            {/* Brand */}
+            <a href="#home" className="flex shrink-0 items-center">
+              <img
+                src="/images/movo-logo.png"
+                alt="MOVO Logo"
+                className="h-9 w-auto object-contain sm:h-11"
+              />
+            </a>
 
-    {/* Navigation */}
-    <nav className="hidden items-center gap-9 md:flex">
-      <a
-        href="#home"
-        className="text-sm font-semibold text-white transition-colors hover:text-[#FF9F43]"
-      >
-        Home
-      </a>
+            {/* Desktop Navigation */}
+            <nav className="hidden items-center gap-8 md:flex">
+              <a href="#home" className="text-sm font-bold text-[#102A4C] hover:text-[#FF9F43]">
+                Home
+              </a>
+              <a href="#how-it-works" className="text-sm font-medium text-slate-600 hover:text-[#FF9F43]">
+                How It Works
+              </a>
+              <a href="#businesses" className="text-sm font-medium text-slate-600 hover:text-[#FF9F43]">
+                For Businesses
+              </a>
+            </nav>
 
-      <a
-        href="#how-it-works"
-        className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
-      >
-        How It Works
-      </a>
+            {/* Desktop CTA */}
+            <a
+              href="#download"
+              className="hidden rounded-xl bg-[#FF9F43] px-4 sm:px-5 py-3 text-sm font-bold text-[#102A4C] transition hover:bg-orange-300 md:inline-flex"
+            >
+              Download App →
+            </a>
 
-      <a
-        href="#businesses"
-        className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
-      >
-        For Businesses
-      </a>
-    </nav>
+            {/* Mobile Navigation */}
+            <details className="relative md:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-center rounded-lg border border-slate-200 p-2 text-[#102A4C]">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-6 w-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </summary>
 
-    {/* Download CTA */}
-    <a
-      href="#download"
-      className="group inline-flex items-center gap-2 rounded-xl bg-[#FF9F43] px-5 py-3 text-sm font-bold text-[#102A4C] shadow-lg shadow-orange-500/20 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-300 hover:shadow-orange-500/30"
-    >
-      Download App
-      <span className="transition-transform duration-300 group-hover:translate-x-1">
-        →
-      </span>
-    </a>
+              <div className="absolute right-0 top-full mt-3 w-64 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                <nav className="flex flex-col gap-4">
+                  <a href="#home" className="font-semibold text-[#102A4C]">Home</a>
+                  <a href="#how-it-works" className="font-medium text-slate-600">How It Works</a>
+                  <a href="#businesses" className="font-medium text-slate-600">For Businesses</a>
+                  <a
+                    href="#download"
+                    className="rounded-lg bg-[#FF9F43] px-4 py-3 text-center font-bold text-[#102A4C]"
+                  >
+                    Download App →
+                  </a>
+                </nav>
+              </div>
+            </details>
 
-  </div>
-</header>
-      {/* Hero */}
-     <section id="home" className="w-full overflow-hidden bg-[#102A4C]">
-  <img
-    src="/images/coming-soon.png"
-    alt="MOVO - Your Community. Your Stores. Delivered."
-    className="block h-auto w-full"
-  />
-</section>
+          </div>
+        </header>
+
+        {/* Hero */}
+        <section
+          id="home"
+          className="w-full overflow-hidden bg-[#102A4C]"
+        >
+          <img
+            src="/images/coming-soon.png"
+            alt="MOVO - Your Community. Your Stores. Delivered."
+            className="block h-[420px] w-full object-cover object-center sm:h-[520px] lg:h-[680px]"
+          />
+        </section>
+
 
       {/* How it works */}
-      <section className="mx-auto max-w-7xl px-5 py-20">
+      <section id="how-it-works" className="mx-auto max-w-7xl px-4 sm:px-5 py-12 md:py-20">
         <div className="mx-auto max-w-2xl text-center">
           <p className="font-bold uppercase tracking-widest text-[#2878E5]">
             Simple and convenient
           </p>
-          <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
+          <h2 className="mt-3 text-2xl sm:text-3xl md:text-4xl font-extrabold">
             How MOVO Works
           </h2>
           <p className="mt-4 text-slate-500">
@@ -166,7 +188,7 @@ function HomePage() {
       </section>
 
       {/* Local businesses */}
-      <section className="bg-[#F5F8FC] px-5 py-20">
+      <section id="businesses" className="bg-[#F5F8FC] px-4 py-12 md:py-20">
         <div className="mx-auto max-w-5xl text-center">
           <p className="font-bold uppercase tracking-widest text-[#2878E5]">
             Supporting our community
@@ -183,7 +205,7 @@ function HomePage() {
       </section>
 
       {/* Download */}
-      <section id="download" className="bg-white px-5 py-20">
+      <section id="download" className="bg-white px-4 sm:px-5 py-12 md:py-20">
         <div className="mx-auto max-w-4xl rounded-3xl bg-[#102A4C] px-6 py-14 text-center md:px-12">
           <h2 className="text-3xl font-extrabold text-white md:text-4xl">
             Your Local Marketplace Awaits.
@@ -199,7 +221,7 @@ function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#0B1E36] px-5 py-8 text-center text-sm text-blue-200">
+      <footer className="bg-[#0B1E36] px-4 sm:px-5 py-8 text-center text-sm text-blue-200">
         <p className="font-bold text-white">MOVO</p>
         <p className="mt-2">
           Your Community. Your Stores. Delivered.
