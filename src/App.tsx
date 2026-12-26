@@ -1,22 +1,10 @@
 
-import { useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-
-import Navbar from './components/layout/Navbar'
-import Footer from './components/layout/Footer'
-import AdminLayout from './components/admin/AdminLayout'
-
-import HeroSection from './components/home/HeroSection'
-import CategorySection from './components/home/CategorySection'
-import FeaturedStores from './components/home/FeaturedStores'
-import FeaturedProducts from './components/home/FeaturedProducts'
-
-import CheckoutPage from './components/checkout/CheckoutPage'
-
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import MerchantRegisterPage from './pages/auth/MerchantRegisterPage'
 import ChangePasswordPage from './pages/auth/ChangePasswordPage'
+import AdminLayout from './components/admin/AdminLayout'
 
 import MyAccountPage from './pages/account/MyAccountPage'
 import MyAddressesPage from './pages/account/MyAddressesPage'
@@ -63,28 +51,167 @@ import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
 import StaffInvitationPage from './pages/auth/StaffInvitationPage'
 
 
+
 function HomePage() {
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
-
   return (
-    <>
-      <Navbar onCheckout={() => setCheckoutOpen(true)} />
+    <main className="min-h-screen bg-white text-[#102A4C]">
+      {/* Navigation */}
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#102A4C]/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl">
+  <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
 
-      {checkoutOpen ? (
-        <CheckoutPage onBack={() => setCheckoutOpen(false)} />
-      ) : (
-        <>
-          <HeroSection />
-          <CategorySection />
-          <FeaturedStores />
-          <FeaturedProducts />
-        </>
-      )}
+    {/* Brand */}
+    <a href="#home" className="flex items-center gap-3">
+      <img
+        src="/images/movo-logo.png"
+        alt="MOVO Logo"
+        className="h-11 w-auto object-contain"
+      />
+    </a>
 
-      <Footer />
-    </>
+    {/* Navigation */}
+    <nav className="hidden items-center gap-9 md:flex">
+      <a
+        href="#home"
+        className="text-sm font-semibold text-white transition-colors hover:text-[#FF9F43]"
+      >
+        Home
+      </a>
+
+      <a
+        href="#how-it-works"
+        className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
+      >
+        How It Works
+      </a>
+
+      <a
+        href="#businesses"
+        className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
+      >
+        For Businesses
+      </a>
+    </nav>
+
+    {/* Download CTA */}
+    <a
+      href="#download"
+      className="group inline-flex items-center gap-2 rounded-xl bg-[#FF9F43] px-5 py-3 text-sm font-bold text-[#102A4C] shadow-lg shadow-orange-500/20 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-300 hover:shadow-orange-500/30"
+    >
+      Download App
+      <span className="transition-transform duration-300 group-hover:translate-x-1">
+        →
+      </span>
+    </a>
+
+  </div>
+</header>
+      {/* Hero */}
+     <section id="home" className="w-full overflow-hidden bg-[#102A4C]">
+  <img
+    src="/images/coming-soon.png"
+    alt="MOVO - Your Community. Your Stores. Delivered."
+    className="block h-auto w-full"
+  />
+</section>
+
+      {/* How it works */}
+      <section className="mx-auto max-w-7xl px-5 py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="font-bold uppercase tracking-widest text-[#2878E5]">
+            Simple and convenient
+          </p>
+          <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
+            How MOVO Works
+          </h2>
+          <p className="mt-4 text-slate-500">
+            Getting what you need from your local stores is easy.
+          </p>
+        </div>
+
+        <div className="mt-14 grid gap-8 md:grid-cols-3">
+          {[
+            {
+              number: '01',
+              title: 'Discover Local Stores',
+              description:
+                'Explore participating businesses and stores in your community.',
+            },
+            {
+              number: '02',
+              title: 'Choose What You Need',
+              description:
+                'Browse products and place your order through the MOVO app.',
+            },
+            {
+              number: '03',
+              title: 'Get It Delivered',
+              description:
+                'Your order is delivered conveniently by a MOVO rider.',
+            },
+          ].map((item) => (
+            <div
+              key={item.number}
+              className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm"
+            >
+              <span className="text-4xl font-extrabold text-[#FF9F43]">
+                {item.number}
+              </span>
+              <h3 className="mt-5 text-xl font-bold">{item.title}</h3>
+              <p className="mt-3 leading-relaxed text-slate-500">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Local businesses */}
+      <section className="bg-[#F5F8FC] px-5 py-20">
+        <div className="mx-auto max-w-5xl text-center">
+          <p className="font-bold uppercase tracking-widest text-[#2878E5]">
+            Supporting our community
+          </p>
+          <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
+            Local Businesses Deserve to Be Seen.
+          </h2>
+          <p className="mx-auto mt-5 max-w-2xl leading-relaxed text-slate-600">
+            MOVO helps connect local businesses with customers through a
+            convenient digital marketplace. Helping communities grow,
+            one local business at a time.
+          </p>
+        </div>
+      </section>
+
+      {/* Download */}
+      <section id="download" className="bg-white px-5 py-20">
+        <div className="mx-auto max-w-4xl rounded-3xl bg-[#102A4C] px-6 py-14 text-center md:px-12">
+          <h2 className="text-3xl font-extrabold text-white md:text-4xl">
+            Your Local Marketplace Awaits.
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-blue-100">
+            Get ready to discover and support local businesses with MOVO.
+          </p>
+
+          <span className="mt-8 inline-flex cursor-not-allowed rounded-xl bg-[#FF9F43] px-8 py-4 font-bold text-[#102A4C]">
+            Coming Soon on Google Play
+          </span>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-[#0B1E36] px-5 py-8 text-center text-sm text-blue-200">
+        <p className="font-bold text-white">MOVO</p>
+        <p className="mt-2">
+          Your Community. Your Stores. Delivered.
+        </p>
+        <p className="mt-4">
+          © {new Date().getFullYear()} MOVO. All rights reserved.
+        </p>
+      </footer>
+    </main>
   )
 }
+
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useInternalAuth()

@@ -317,7 +317,7 @@ function DispatchCenterPage() {
           </button>
           <button type="button" onClick={() => void openCreateModal()}
             className="inline-flex items-center gap-2 rounded-xl bg-[#2878E5] px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700">
-            <Plus size={17} /> Create Fleet Batch
+            <Plus size={17} /> Create Delivery Batch
           </button>
         </div>
       </header>
