@@ -123,16 +123,20 @@ function HomePage() {
           </div>
         </header>
 
-        {/* Hero */}
-        <section
-          id="home"
-          className="w-full overflow-hidden bg-[#102A4C]"
-        >
-          <img
-            src="/images/coming-soon.png"
-            alt="MOVO - Your Community. Your Stores. Delivered."
-            className="block h-[420px] w-full object-cover object-center sm:h-[520px] lg:h-[680px]"
-          />
+        {/* Responsive Hero */}
+        <section id="home" className="w-full overflow-hidden bg-[#102A4C]">
+          <picture>
+            <source
+              media="(max-width: 767px)"
+              srcSet="/images/movo-hero-mobile.png"
+            />
+
+            <img
+              src="/images/movo-hero-banner.png"
+              alt="MOVO - Your Community. Your Stores. Delivered."
+              className="block h-auto w-full"
+            />
+          </picture>
         </section>
 
 
