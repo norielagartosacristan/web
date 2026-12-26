@@ -61,7 +61,7 @@ function HomePage() {
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
 
             {/* Brand */}
-            <a href="#home" className="flex shrink-0 items-center">
+            <a href="/" className="flex shrink-0 items-center">
               <img
                 src="/images/movo-logo.png"
                 alt="MOVO Logo"
@@ -71,7 +71,7 @@ function HomePage() {
 
             {/* Desktop Navigation */}
             <nav className="hidden items-center gap-8 md:flex">
-              <a href="#home" className="text-sm font-bold text-[#102A4C] hover:text-[#FF9F43]">
+              <a href="/" className="text-sm font-bold text-[#102A4C] hover:text-[#FF9F43]">
                 Home
               </a>
               <a href="#how-it-works" className="text-sm font-medium text-slate-600 hover:text-[#FF9F43]">
