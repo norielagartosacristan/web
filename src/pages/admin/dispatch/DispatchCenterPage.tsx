@@ -40,22 +40,6 @@ interface Rider {
     role?: string
   }
 }
-
-interface Vehicle {
-  id: string
-  plateNumber: string
-  name?: string | null
-  isActive: boolean
-  fleet: { name: string; isActive?: boolean }
-  vehicleType: { name: string; isActive?: boolean; maxDeliveries?: number | null }
-  operators: Array<{
-    riderProfileId?: string
-    isActive?: boolean
-    revokedAt?: string | null
-    riderProfile?: { id: string }
-  }>
-}
-
 interface BatchItem {
   id: string
   deliveryId?: string
@@ -72,17 +56,6 @@ interface Batch {
   status: BatchStatus
   notes?: string | null
   createdAt: string
-  vehicle: {
-    id: string
-    name?: string | null
-    plateNumber: string
-    maxDeliveries?: number | null
-    weightCapacityKg?: number | null
-    volumeCapacityM3?: number | null
-    loadCapacityUnits?: number | null
-    vehicleType: { name: string; maxDeliveries?: number | null }
-    fleet: { name: string }
-  }
   operator: {
     isOnline?: boolean
     user: { firstName: string; lastName: string; phone: string; status: string }
@@ -109,7 +82,6 @@ function statusStyle(status: BatchStatus) {
 function DispatchCenterPage() {
   const [batches, setBatches] = useState<Batch[]>([])
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [riders, setRiders] = useState<Rider[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingForm, setLoadingForm] = useState(false)
@@ -119,7 +91,6 @@ function DispatchCenterPage() {
   const [success, setSuccess] = useState('')
 
   const [showCreate, setShowCreate] = useState(false)
-  const [vehicleId, setVehicleId] = useState('')
   const [operatorId, setOperatorId] = useState('')
   const [createIds, setCreateIds] = useState<string[]>([])
   const [notes, setNotes] = useState('')
@@ -134,9 +105,9 @@ function DispatchCenterPage() {
     setError('')
     try {
       const [batchRes, deliveryRes] = await Promise.all([
-        apiRequest<ApiResponse<Batch[]>>('/admin/fleet-batches', {}, 'internal'),
+        apiRequest<ApiResponse<Batch[]>>('/admin/delivery-batches', {}, 'internal'),
         apiRequest<ApiResponse<{ deliveries: Delivery[] }>>(
-          '/admin/riders/deliveries/ready',
+          '/admin/delivery-batches/deliveries/ready',
           {},
           'internal',
         ),
@@ -169,25 +140,6 @@ function DispatchCenterPage() {
   )
   const selectedBatch = planned.find((b) => b.id === selectedBatchId)
 
-  const activeVehicles = useMemo(
-    () => vehicles.filter((v) =>
-      v.isActive && v.fleet.isActive !== false && v.vehicleType.isActive !== false,
-    ), [vehicles],
-  )
-  const selectedVehicle = activeVehicles.find((v) => v.id === vehicleId)
-  const authorizedRiders = useMemo(() => {
-    if (!selectedVehicle) return []
-    return selectedVehicle.operators
-      .filter((op) => op.isActive !== false && !op.revokedAt)
-      .map((op) => {
-        const id = op.riderProfile?.id ?? op.riderProfileId
-        return riders.find((r) => r.id === id) ?? null
-      })
-      .filter((r): r is Rider =>
-        !!r && r.isOnline && r.isAvailable && r.user.status === 'ACTIVE',
-      )
-  }, [selectedVehicle, riders])
-
   const createVisible = useMemo(() => {
     const q = createSearch.trim().toLowerCase()
     if (!q) return deliveries
@@ -208,44 +160,35 @@ function DispatchCenterPage() {
     )
   }, [deliveries, addSearch])
 
-  const selectedCount = selectedBatch ? activeItems(selectedBatch).length : 0
-  const deliveryLimit = selectedBatch
-    ? selectedBatch.vehicle.maxDeliveries ??
-      selectedBatch.vehicle.vehicleType.maxDeliveries ?? null
-    : null
-  const remaining = deliveryLimit === null ? null : Math.max(0, deliveryLimit - selectedCount)
-
   async function openCreateModal() {
     setShowCreate(true)
     setLoadingForm(true)
     setError('')
     setSuccess('')
-    setVehicleId('')
     setOperatorId('')
     setCreateIds([])
     setNotes('')
     setCreateSearch('')
     try {
-     const [vehicleRes, riderRes, deliveryRes] = await Promise.all([
-  apiRequest<ApiResponse<{ vehicles: Vehicle[] }>>(
-    '/admin/fleet/vehicles',
-    {},
-    'internal',
-  ),
-  apiRequest<ApiResponse<{ riders: Rider[] }>>(
-    '/admin/riders',
-    {},
-    'internal',
-  ),
-  apiRequest<ApiResponse<{ deliveries: Delivery[] }>>(
-    '/admin/riders/deliveries/ready',
-    {},
-    'internal',
-  ),
-])
-      setVehicles(Array.isArray(vehicleRes.data?.vehicles) ? vehicleRes.data.vehicles : [])
+           const [riderRes, deliveryRes] = await Promise.all([
+        apiRequest<ApiResponse<{ riders: Rider[] }>>(
+          '/admin/delivery-batches/riders/available',
+          {},
+          'internal',
+        ),
+        apiRequest<ApiResponse<{ deliveries: Delivery[] }>>(
+          '/admin/delivery-batches/deliveries/ready',
+          {},
+          'internal',
+        ),
+      ])
+
       setRiders(Array.isArray(riderRes.data?.riders) ? riderRes.data.riders : [])
-      setDeliveries(Array.isArray(deliveryRes.data?.deliveries) ? deliveryRes.data.deliveries : [])
+      setDeliveries(
+        Array.isArray(deliveryRes.data?.deliveries)
+          ? deliveryRes.data.deliveries
+          : [],
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load create-batch form.')
     } finally {
@@ -268,8 +211,8 @@ function DispatchCenterPage() {
 
   async function createBatch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!vehicleId || !operatorId || createIds.length === 0) {
-      setError('Select a vehicle, an available authorized operator, and at least one delivery.')
+    if (!operatorId || createIds.length === 0) {
+      setError('Select an available rider and at least one delivery.')
       return
     }
     setSaving(true)
@@ -277,11 +220,10 @@ function DispatchCenterPage() {
     setSuccess('')
     try {
       const res = await apiRequest<ApiResponse<unknown>>(
-        '/admin/fleet-batches',
+        '/admin/delivery-batches',
         {
           method: 'POST',
           body: JSON.stringify({
-            vehicleId,
             operatorRiderProfileId: operatorId,
             deliveryIds: createIds,
             notes: notes.trim() || undefined,
@@ -291,7 +233,7 @@ function DispatchCenterPage() {
       )
       setShowCreate(false)
       setCreateIds([])
-      setSuccess(res.message || 'Fleet Batch created successfully.')
+      setSuccess(res.message || 'Delivery Batch created successfully.')
       setSelectedBatchId('')
       await loadData()
     } catch (err) {
@@ -306,10 +248,6 @@ function DispatchCenterPage() {
       setError('Select a planned batch and at least one ready delivery.')
       return
     }
-    if (remaining !== null && addIds.length > remaining) {
-      setError(`Only ${remaining} delivery slot(s) remain in this vehicle.`)
-      return
-    }
     setSaving(true)
     setError('')
     setSuccess('')
@@ -318,7 +256,7 @@ function DispatchCenterPage() {
         addedDeliveryCount: number
         totalDeliveryCount: number
       }>>(
-        `/admin/fleet-batches/${selectedBatch.id}/deliveries`,
+        `/admin/delivery-batches/${selectedBatch.id}/deliveries`,
         {
           method: 'POST',
           body: JSON.stringify({ deliveryIds: addIds }),
@@ -338,8 +276,8 @@ function DispatchCenterPage() {
 
   async function batchAction(id: string, action: 'start' | 'cancel') {
     const confirmed = window.confirm(action === 'start'
-      ? 'Start this Fleet Batch? Make sure all intended deliveries are included.'
-      : 'Cancel this planned Fleet Batch and release its deliveries?',
+      ? 'Start this Delivery Batch? Make sure all intended deliveries are included.'
+      : 'Cancel this planned Delivery Batch and release its deliveries?',
     )
     if (!confirmed) return
     setProcessingId(id)
@@ -347,7 +285,7 @@ function DispatchCenterPage() {
     setSuccess('')
     try {
      const res = await apiRequest<ApiResponse<unknown>>(
-        `/admin/fleet-batches/${id}/${action}`,
+        `/admin/delivery-batches/${id}/${action}`,
         { method: 'PATCH' },
         'internal',
       )
@@ -421,8 +359,6 @@ function DispatchCenterPage() {
             <div className="space-y-3">
               {planned.map((batch) => {
                 const count = activeItems(batch).length
-                const limit = batch.vehicle.maxDeliveries ?? batch.vehicle.vehicleType.maxDeliveries ?? null
-                const free = limit === null ? null : Math.max(0, limit - count)
                 return (
                   <label key={batch.id} className={`flex cursor-pointer flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center ${selectedBatchId === batch.id ? 'border-[#2878E5] bg-blue-50/60' : 'border-slate-200 hover:bg-slate-50'}`}>
                     <div className="flex items-start gap-3">
@@ -430,32 +366,24 @@ function DispatchCenterPage() {
                         onChange={() => { setSelectedBatchId(batch.id); setAddIds([]); setError('') }}
                         className="mt-1 accent-[#2878E5]" />
                       <div>
-                        <p className="font-bold text-[#102A4C]">{batch.vehicle.name || batch.vehicle.vehicleType.name} · {batch.vehicle.plateNumber}</p>
-                        <p className="mt-1 text-sm text-slate-600">{batch.operator.user.firstName} {batch.operator.user.lastName}</p>
-                        <p className="text-xs text-slate-500">{batch.vehicle.fleet.name}</p>
+                        <p className="font-bold text-[#102A4C]">
+                          {batch.operator.user.firstName} {batch.operator.user.lastName}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-600">
+                          Rider · {batch.operator.user.phone}
+                        </p>
                       </div>
                     </div>
-                    <div className="sm:text-right">
-                      <p className="text-sm font-semibold text-slate-800">{count}{limit !== null ? ` / ${limit}` : ''} deliveries</p>
-                      <p className="text-xs text-blue-600">{free === null ? 'No delivery-count limit' : `${free} slots remaining`}</p>
-                    </div>
+                   <div className="sm:text-right">
+                    <p className="text-sm font-semibold text-slate-800">
+                      {count} {count === 1 ? 'delivery' : 'deliveries'}
+                    </p>
+                  </div>
                   </label>
                 )
               })}
             </div>
           )}
-        {selectedBatch && (
-          <div className="mt-4 rounded-xl bg-slate-50 p-4">
-            <div className="flex items-center gap-2 font-semibold text-[#102A4C]"><Truck size={18} className="text-[#2878E5]" /> Selected Vehicle Capacity</div>
-            <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              <div><p className="text-xs text-slate-500">Deliveries</p><p className="font-semibold">{selectedCount}{deliveryLimit !== null ? ` / ${deliveryLimit}` : ''}</p></div>
-              <div><p className="text-xs text-slate-500">Weight Limit</p><p className="font-semibold">{selectedBatch.vehicle.weightCapacityKg ?? 'Default / Not set'}{selectedBatch.vehicle.weightCapacityKg != null ? ' kg' : ''}</p></div>
-              <div><p className="text-xs text-slate-500">Volume Limit</p><p className="font-semibold">{selectedBatch.vehicle.volumeCapacityM3 ?? 'Default / Not set'}{selectedBatch.vehicle.volumeCapacityM3 != null ? ' m³' : ''}</p></div>
-              <div><p className="text-xs text-slate-500">Load Units</p><p className="font-semibold">{selectedBatch.vehicle.loadCapacityUnits ?? 'Default / Not set'}</p></div>
-            </div>
-            <p className="mt-3 text-xs text-slate-500">Final service and cargo-capacity checks are enforced by the backend.</p>
-          </div>
-        )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -496,7 +424,14 @@ function DispatchCenterPage() {
             })}
           </div>}
         <div className="flex flex-col justify-between gap-3 border-t border-slate-100 bg-blue-50 p-5 sm:flex-row sm:items-center">
-          <div><p className="font-semibold text-blue-900">Add deliveries to planned batch</p><p className="mt-1 text-sm text-blue-800">{addIds.length} selected{remaining !== null ? ` · ${remaining} slots remaining` : ''}</p></div>
+          <div>
+            <p className="font-semibold text-blue-900">
+              Add deliveries to planned batch
+            </p>
+            <p className="mt-1 text-sm text-blue-800">
+              {addIds.length} selected
+            </p>
+          </div>
           <button type="button" onClick={() => void addDeliveries()} disabled={saving || !selectedBatch || addIds.length === 0}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2878E5] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
             {saving ? <Loader2 size={17} className="animate-spin" /> : <CheckCircle2 size={17} />} Add to Fleet Batch
@@ -515,7 +450,17 @@ function DispatchCenterPage() {
               return (
                 <div key={batch.id} className="space-y-4 p-5">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                    <div><div className="flex flex-wrap items-center gap-2"><span className="font-bold text-[#102A4C]">{batch.vehicle.plateNumber}</span><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyle(batch.status)}`}>{batch.status.replace('_', ' ')}</span></div><p className="mt-1 text-sm text-slate-600">{batch.vehicle.fleet.name} · {batch.vehicle.vehicleType.name}</p></div>
+                    <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#102A4C]">
+                        {batch.operator.user.firstName} {batch.operator.user.lastName}
+                      </span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyle(batch.status)}`}>
+                        {batch.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Rider</p>
+                  </div>
                     <p className="text-xs text-slate-400">{new Date(batch.createdAt).toLocaleString()}</p>
                   </div>
                   <div className="grid gap-3 text-sm sm:grid-cols-3">
@@ -538,56 +483,235 @@ function DispatchCenterPage() {
           </div>}
       </section>
 
-      {showCreate && <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 sm:items-center sm:p-6">
-        <div className="my-4 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-100 p-5">
-            <div><h2 className="text-lg font-bold text-[#102A4C]">Create Fleet Batch</h2><p className="mt-1 text-sm text-slate-500">Assign ready deliveries to an authorized vehicle operator.</p></div>
-            <button type="button" onClick={() => setShowCreate(false)} disabled={saving} aria-label="Close modal" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><XCircle size={22} /></button>
-          </div>
-          {loadingForm ? <div className="flex items-center justify-center gap-3 p-16 text-sm text-slate-500"><Loader2 size={20} className="animate-spin" />Loading vehicles, operators and deliveries...</div>
-            : <form onSubmit={createBatch} className="space-y-5 p-5">
-              {error && <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={18} />{error}</div>}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div><label className="mb-2 block text-sm font-semibold text-slate-700">Fleet Vehicle</label>
-                  <select value={vehicleId} onChange={(e) => { setVehicleId(e.target.value); setOperatorId('') }} required className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#2878E5]">
-                    <option value="">Select vehicle</option>{activeVehicles.map((v) => <option key={v.id} value={v.id}>{v.plateNumber} · {v.name || v.vehicleType.name} · {v.fleet.name}</option>)}
-                  </select>{activeVehicles.length === 0 && <p className="mt-2 text-xs text-amber-700">No active Fleet vehicles found.</p>}
+    
+        {showCreate && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 sm:items-center sm:p-6">
+            <div className="my-4 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-100 p-5">
+                <div>
+                  <h2 className="text-lg font-bold text-[#102A4C]">
+                    Create Delivery Batch
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Assign multiple ready deliveries to one available MOVO rider.
+                  </p>
                 </div>
-                <div><label className="mb-2 block text-sm font-semibold text-slate-700">Rider Operator</label>
-                  <select value={operatorId} onChange={(e) => setOperatorId(e.target.value)} required disabled={!vehicleId || authorizedRiders.length === 0} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#2878E5] disabled:bg-slate-50">
-                    <option value="">Select available operator</option>{authorizedRiders.map((r) => <option key={r.id} value={r.id}>{r.user.firstName} {r.user.lastName} · {r.user.phone}</option>)}
-                  </select>{vehicleId && authorizedRiders.length === 0 && <p className="mt-2 text-xs text-amber-700">No authorized Rider is currently online and available for this vehicle.</p>}
-                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  disabled={saving}
+                  aria-label="Close modal"
+                  className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                >
+                  <XCircle size={22} />
+                </button>
               </div>
-              <div className="rounded-xl border border-slate-200">
-                <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-                  <div><h3 className="font-semibold text-[#102A4C]">Ready-for-Pickup Deliveries</h3><p className="mt-1 text-xs text-slate-500">{createIds.length} selected · {deliveries.length} available</p></div>
-                  <button type="button" onClick={toggleVisibleCreate} disabled={createVisible.length === 0} className="text-left text-sm font-semibold text-[#2878E5] disabled:opacity-40 sm:text-right">{createVisible.length > 0 && createVisible.every((d) => createIds.includes(d.id)) ? 'Deselect visible' : 'Select visible'}</button>
+
+              {loadingForm ? (
+                <div className="flex items-center justify-center gap-3 p-16 text-sm text-slate-500">
+                  <Loader2 size={20} className="animate-spin" />
+                  Loading available riders and deliveries...
                 </div>
-                <div className="border-b border-slate-100 p-3"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={createSearch} onChange={(e) => setCreateSearch(e.target.value)} placeholder="Search order, store or customer..." className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#2878E5]" /></div></div>
-                <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                  {createVisible.length === 0 ? <div className="p-8 text-center"><Package size={30} className="mx-auto text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-600">No ready deliveries found</p></div>
-                    : createVisible.map((d) => {
-                      const order = d.storeOrder.order
-                      const checked = createIds.includes(d.id)
-                      return <label key={d.id} className={`flex cursor-pointer items-start gap-3 p-4 hover:bg-slate-50 ${checked ? 'bg-blue-50/50' : ''}`}>
-                        <input type="checkbox" checked={checked} onChange={() => toggleId(d.id, setCreateIds)} className="mt-1 h-4 w-4 accent-[#2878E5]" />
-                        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-[#102A4C]">{order.orderNumber}</span><span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">READY FOR PICKUP</span></div>
-                          <p className="mt-1 text-sm text-slate-700">{d.storeOrder.store.name}</p><p className="mt-1 text-xs text-slate-500">Customer: {order.customer.firstName} {order.customer.lastName}</p>
-                          {order.address?.barangay && <p className="mt-1 text-xs text-slate-400">{order.address.streetAddress ? `${order.address.streetAddress}, ` : ''}{order.address.barangay.name || ''}{order.address.barangay.municipality?.name ? `, ${order.address.barangay.municipality.name}` : ''}</p>}
+              ) : (
+                <form onSubmit={createBatch} className="space-y-5 p-5">
+                  {error && (
+                    <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      <AlertCircle size={18} />
+                      {error}
+                    </div>
+                  )}
+
+                  {/* Rider Selection */}
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      Assign Rider
+                    </label>
+
+                    <select
+                      value={operatorId}
+                      onChange={(e) => setOperatorId(e.target.value)}
+                      required
+                      disabled={riders.length === 0}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#2878E5] disabled:bg-slate-50"
+                    >
+                      <option value="">Select available rider</option>
+
+                      {riders.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.user.firstName} {r.user.lastName} · {r.user.phone}
+                        </option>
+                      ))}
+                    </select>
+
+                    {riders.length === 0 && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        No riders are currently online and available.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Ready Deliveries */}
+                  <div className="rounded-xl border border-slate-200">
+                    <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
+                      <div>
+                        <h3 className="font-semibold text-[#102A4C]">
+                          Ready-for-Pickup Deliveries
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {createIds.length} selected · {deliveries.length} available
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={toggleVisibleCreate}
+                        disabled={createVisible.length === 0}
+                        className="text-left text-sm font-semibold text-[#2878E5] disabled:opacity-40 sm:text-right"
+                      >
+                        {createVisible.length > 0 &&
+                        createVisible.every((d) => createIds.includes(d.id))
+                          ? 'Deselect visible'
+                          : 'Select visible'}
+                      </button>
+                    </div>
+
+                    {/* Search */}
+                    <div className="border-b border-slate-100 p-3">
+                      <div className="relative">
+                        <Search
+                          size={17}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+
+                        <input
+                          value={createSearch}
+                          onChange={(e) => setCreateSearch(e.target.value)}
+                          placeholder="Search order, store or customer..."
+                          className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#2878E5]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Delivery List */}
+                    <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                      {createVisible.length === 0 ? (
+                        <div className="p-8 text-center">
+                          <Package size={30} className="mx-auto text-slate-300" />
+                          <p className="mt-2 text-sm font-semibold text-slate-600">
+                            No ready deliveries found
+                          </p>
                         </div>
-                      </label>
-                    })}
-                </div>
-              </div>
-              <div><label className="mb-2 block text-sm font-semibold text-slate-700">Batch Notes <span className="font-normal text-slate-400">(optional)</span></label><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="Add dispatch instructions or notes..." className="w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2878E5]" /></div>
-              <div className="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
-                <button type="button" onClick={() => setShowCreate(false)} disabled={saving} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600">Close</button>
-                <button type="submit" disabled={saving || !vehicleId || !operatorId || createIds.length === 0} className="flex items-center justify-center gap-2 rounded-xl bg-[#2878E5] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 size={17} className="animate-spin" />}{saving ? 'Creating Batch...' : `Create Batch (${createIds.length})`}</button>
-              </div>
-            </form>}
-        </div>
-      </div>}
+                      ) : (
+                        createVisible.map((d) => {
+                          const order = d.storeOrder.order
+                          const checked = createIds.includes(d.id)
+
+                          return (
+                            <label
+                              key={d.id}
+                              className={`flex cursor-pointer items-start gap-3 p-4 hover:bg-slate-50 ${
+                                checked ? 'bg-blue-50/50' : ''
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleId(d.id, setCreateIds)}
+                                className="mt-1 h-4 w-4 accent-[#2878E5]"
+                              />
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-[#102A4C]">
+                                    {order.orderNumber}
+                                  </span>
+
+                                  <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">
+                                    READY FOR PICKUP
+                                  </span>
+                                </div>
+
+                                <p className="mt-1 text-sm text-slate-700">
+                                  {d.storeOrder.store.name}
+                                </p>
+
+                                <p className="mt-1 text-xs text-slate-500">
+                                  Customer: {order.customer.firstName}{' '}
+                                  {order.customer.lastName}
+                                </p>
+
+                                {order.address?.barangay && (
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    {order.address.streetAddress
+                                      ? `${order.address.streetAddress}, `
+                                      : ''}
+                                    {order.address.barangay.name || ''}
+                                    {order.address.barangay.municipality?.name
+                                      ? `, ${order.address.barangay.municipality.name}`
+                                      : ''}
+                                  </p>
+                                )}
+                              </div>
+                            </label>
+                          )
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Notes */}
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      Batch Notes{' '}
+                      <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
+
+                    <textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      rows={2}
+                      maxLength={500}
+                      placeholder="Add dispatch instructions or notes..."
+                      className="w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2878E5]"
+                    />
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => setShowCreate(false)}
+                      disabled={saving}
+                      className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600"
+                    >
+                      Close
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        saving ||
+                        !operatorId ||
+                        createIds.length === 0
+                      }
+                      className="flex items-center justify-center gap-2 rounded-xl bg-[#2878E5] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {saving && (
+                        <Loader2 size={17} className="animate-spin" />
+                      )}
+
+                      {saving
+                        ? 'Creating Batch...'
+                        : `Create Delivery Batch (${createIds.length})`}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
     </div>
   )
 }
