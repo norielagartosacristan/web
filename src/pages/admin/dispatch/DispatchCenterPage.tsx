@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle, CheckCircle2, Clock, Loader2, MapPin, Package,
-  PackageCheck, Phone, Play, Plus, RefreshCw, Search, Truck, XCircle,
+  PackageCheck, Phone, Plus, RefreshCw, Search, Truck, XCircle,
 } from 'lucide-react'
 import { apiRequest } from '../../../services/api'
 
@@ -274,25 +274,24 @@ function DispatchCenterPage() {
     }
   }
 
-  async function batchAction(id: string, action: 'start' | 'cancel') {
-    const confirmed = window.confirm(action === 'start'
-      ? 'Start this Delivery Batch? Make sure all intended deliveries are included.'
-      : 'Cancel this planned Delivery Batch and release its deliveries?',
+  async function batchAction(id: string) {
+    const confirmed = window.confirm(
+      'Cancel this Delivery Batch? This is only allowed while all deliveries remain unpicked and assigned.',
     )
     if (!confirmed) return
     setProcessingId(id)
     setError('')
     setSuccess('')
     try {
-     const res = await apiRequest<ApiResponse<unknown>>(
-        `/admin/delivery-batches/${id}/${action}`,
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/admin/delivery-batches/${id}/cancel`,
         { method: 'PATCH' },
         'internal',
       )
-      setSuccess(res.message || `Fleet Batch ${action === 'start' ? 'started' : 'cancelled'}.`)
+      setSuccess(res.message || 'Fleet Batch cancelled.')
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Unable to ${action} Fleet Batch.`)
+      setError(err instanceof Error ? err.message : 'Unable to cancel Fleet Batch.')
     } finally {
       setProcessingId('')
     }
@@ -470,10 +469,8 @@ function DispatchCenterPage() {
                   </div>
                   {batch.notes && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{batch.notes}</p>}
                   {items.length > 0 && <div className="flex flex-wrap gap-2">{items.map((item) => <span key={item.id} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600">{item.delivery?.storeOrder?.store?.name ?? item.deliveryId ?? item.id}{item.delivery?.status ? ` · ${item.delivery.status}` : ''}</span>)}</div>}
-                  {batch.status === 'PLANNED' && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    <button type="button" disabled={busy || items.length === 0} onClick={() => void batchAction(batch.id, 'start')}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#2878E5] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Start Batch</button>
-                    <button type="button" disabled={busy} onClick={() => void batchAction(batch.id, 'cancel')}
+                  {(batch.status === 'PLANNED' || batch.status === 'IN_PROGRESS') && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                    <button type="button" disabled={busy} onClick={() => void batchAction(batch.id)}
                       className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 disabled:opacity-50"><XCircle size={15} /> Cancel Batch</button>
                   </div>}
                   {batch.status === 'IN_PROGRESS' && <div className="flex items-center gap-2 border-t border-slate-100 pt-4 text-sm font-medium text-blue-700"><Clock size={16} /> Batch currently in progress</div>}

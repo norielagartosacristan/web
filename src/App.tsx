@@ -1,5 +1,6 @@
 
 import { Routes, Route, Navigate } from 'react-router-dom'
+import Footer from './components/layout/Footer'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import MerchantRegisterPage from './pages/auth/MerchantRegisterPage'
@@ -49,6 +50,7 @@ import InternalLoginPage from './pages/admin/InternalLoginPage'
 import InternalChangePasswordPage from './pages/admin/InternalChangePasswordPage'
 import { useInternalAuth } from './context/internal-auth/InternalAuthContext'
 import StaffInvitationPage from './pages/auth/StaffInvitationPage'
+import TermsOfUsePage from "./pages/TermsOfUsePage";
 
 
 
@@ -223,17 +225,8 @@ function HomePage() {
           </span>
         </div>
       </section>
-
       {/* Footer */}
-      <footer className="bg-[#0B1E36] px-4 sm:px-5 py-8 text-center text-sm text-blue-200">
-        <p className="font-bold text-white">MOVO</p>
-        <p className="mt-2">
-          Your Community. Your Stores. Delivered.
-        </p>
-        <p className="mt-4">
-          © {new Date().getFullYear()} MOVO. All rights reserved.
-        </p>
-      </footer>
+      <Footer />
     </main>
   )
 }
@@ -366,6 +359,7 @@ function App() {
       <Route path="/stores" element={<StoresPage />} />
       <Route path="/stores/:slug" element={<StoreDetailsPage />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="/terms" element={<TermsOfUsePage />} />
       <Route
         path="/delete-account"
         element={<DeleteAccountPage />}

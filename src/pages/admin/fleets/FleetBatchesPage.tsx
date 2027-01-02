@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   RefreshCw,
   Truck,
-  Play,
   XCircle,
   AlertCircle,
   CheckCircle2,
@@ -333,14 +332,9 @@ async function openCreateModal() {
     }
   }
 
-  async function handleBatchAction(
-    batchId: string,
-    action: 'start' | 'cancel',
-  ) {
+  async function handleBatchAction(batchId: string) {
     const confirmed = window.confirm(
-      action === 'start'
-        ? 'Start this Fleet Batch?'
-        : 'Cancel this Fleet Batch and release its deliveries?',
+      'Cancel this Fleet Batch? This is only allowed while all deliveries remain unpicked and assigned.',
     )
 
     if (!confirmed) return
@@ -350,10 +344,10 @@ async function openCreateModal() {
     setSuccess('')
 
     try {
-    const response = await apiRequest<{
+      const response = await apiRequest<{
         success: boolean
         message: string
-      }>(`/admin/fleet-batches/${batchId}/${action}`, {
+      }>(`/admin/fleet-batches/${batchId}/cancel`, {
         method: 'PATCH',
       }, 'internal')
 
@@ -361,9 +355,7 @@ async function openCreateModal() {
       await loadBatches()
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : `Unable to ${action} Fleet Batch.`,
+        err instanceof Error ? err.message : 'Unable to cancel Fleet Batch.',
       )
     } finally {
       setProcessingId('')
@@ -537,21 +529,12 @@ async function openCreateModal() {
                     </div>
                   )}
 
-                  {batch.status === 'PLANNED' && (
+                  {(batch.status === 'PLANNED' || batch.status === 'IN_PROGRESS') && (
                     <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <button
                         type="button"
-                        disabled={isProcessing || activeItems.length === 0}
-                        onClick={() => void handleBatchAction(batch.id, 'start')}
-                        className="flex items-center gap-2 rounded-lg bg-[#2878E5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                      >
-                        <Play size={15} />
-                        {isProcessing ? 'Processing...' : 'Start Batch'}
-                      </button>
-                      <button
-                        type="button"
                         disabled={isProcessing}
-                        onClick={() => void handleBatchAction(batch.id, 'cancel')}
+                        onClick={() => void handleBatchAction(batch.id)}
                         className="flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                       >
                         <XCircle size={15} />
